@@ -139,13 +139,15 @@ header[data-testid="stHeader"]{background:transparent}
 .st-key-left_sidebar .left-foot{margin-top:15px;position:relative;height:205px;min-height:205px;overflow:hidden;border-radius:13px 13px 18px 18px}
 .st-key-left_sidebar .left-foot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .st-key-left_sidebar .left-foot-caption{position:absolute;left:8px;right:8px;bottom:9px;text-align:center;color:#fff;font-size:10px;font-weight:700;text-shadow:0 1px 4px #00351f}
-.chat-panel{background:#ffffffd9;border:1px solid #d6e8d1;border-radius:20px;padding:14px 16px;min-height:650px;box-shadow:0 7px 22px #1b532714}
+.chat-panel{background:#ffffffd9;border:1px solid #d6e8d1;border-radius:20px;padding:14px 16px;box-shadow:0 7px 22px #1b532714}
 .hero{display:flex;gap:15px;align-items:center;margin:0 0 15px}
 .robot{font-size:66px;filter:drop-shadow(0 5px 5px #86b984)}
 .hero h1{font-size:clamp(26px,2.8vw,40px);font-weight:900;color:#064b29;line-height:1.08;margin:0}
 .hero-pill{display:inline-block;background:linear-gradient(90deg,#0b8c3e,#20b54a);color:white;padding:7px 17px;border-radius:24px;font-size:13px;font-weight:800;margin:8px 0}
 .hero p{font-size:12px;line-height:1.5;margin:0;color:#273d2c}
-.chat-area{background:linear-gradient(180deg,#f8fcf7,#f0f8ee);border:1px solid #d6e8d1;border-radius:17px;padding:14px;min-height:340px;max-height:560px;overflow-y:auto}
+.st-key-chat_shell{background:linear-gradient(180deg,#ffffffef,#f5fbf2);border:1px solid #d5e8cf;border-radius:22px;padding:14px 15px 12px;box-shadow:0 8px 24px #174c2014}
+.st-key-chat_messages{height:330px;overflow-y:auto;background:linear-gradient(180deg,#fbfef9,#f2f9ef);border:1px solid #e0edda;border-radius:16px;padding:10px 12px;margin-bottom:10px}
+.st-key-chat_messages [data-testid="stVerticalBlock"]{gap:.35rem}
 .chat-line{display:flex;gap:9px;margin:10px 0;align-items:flex-end}
 .chat-line.user{justify-content:flex-end}
 .avatar{height:38px;width:38px;flex:0 0 38px;border-radius:50%;background:#e3f5dc;border:2px solid #b4d9a9;display:grid;place-items:center;font-size:22px}
@@ -154,11 +156,15 @@ header[data-testid="stHeader"]{background:transparent}
 .bubble.bot{background:#fff;border:1px solid #dce9d9;border-radius:5px 15px 15px 15px}
 .bot-name{font-weight:900;color:#07572c;margin-bottom:4px}
 .timestamp{font-size:10px;color:#728273;text-align:right;margin-top:4px}
-.typing{display:flex;gap:6px;padding:9px 3px}
-.typing i{width:8px;height:8px;border-radius:50%;background:#159b43;animation:bounce 1.1s infinite}
-.typing i:nth-child(2){animation-delay:.16s}.typing i:nth-child(3){animation-delay:.32s}
-@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-7px);opacity:1}}
-.quick-title{font-weight:800;color:#064a27;font-size:12px;margin:13px 0 7px}
+.typing-bubble{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #dce9d9;border-radius:5px 15px 15px 15px;padding:13px 16px;box-shadow:0 2px 8px #1e54200d}
+.typing-bubble i{display:block;width:8px;height:8px;border-radius:50%;background:#159b43;animation:bounce 1.05s infinite}
+.typing-bubble i:nth-child(2){animation-delay:.16s}.typing-bubble i:nth-child(3){animation-delay:.32s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-6px);opacity:1}}
+.quick-title{font-weight:800;color:#064a27;font-size:12px;margin:9px 0 6px}
+.st-key-chat_shell div[data-testid="stTextInput"] input{border-radius:24px!important;background:#fff!important;border:1px solid #d5e7cf!important;min-height:43px}
+.st-key-chat_shell [data-testid="stFormSubmitButton"] button{border-radius:22px!important;background:linear-gradient(90deg,#0b8b3c,#22b34a)!important;color:#fff!important;border:0!important;min-height:43px;font-size:18px;font-weight:900}
+.st-key-chat_shell [data-testid="stForm"]{border:0!important;padding:0!important}
+.st-key-chat_shell [data-testid="stHorizontalBlock"]{align-items:center}
 .stButton>button{border-radius:18px!important;border:1px solid #b8dcb0!important;background:#f8fff5!important;color:#15582b!important;font-weight:700!important}
 .stButton>button:hover{border-color:#149441!important;transform:translateY(-1px)}
 div[data-testid="stTextInput"] input{border-radius:24px!important}
@@ -439,98 +445,156 @@ with center:
             unsafe_allow_html=True
         )
 
-        st.markdown('<div class="chat-area">', unsafe_allow_html=True)
-        if not st.session_state.messages:
-            st.markdown(f"""
-            <div class="chat-line"><div class="avatar">🤖</div>
-              <div class="bubble bot"><div class="bot-name">AgriChat Sénégal AI</div>
-                {html.escape(lang['welcome'])}</div></div>
-            """, unsafe_allow_html=True)
+        # Un seul panneau regroupe les messages, les suggestions et la zone de saisie.
+        with st.container(key="chat_shell"):
+            with st.container(key="chat_messages"):
+                if not st.session_state.messages:
+                    st.markdown(f"""
+                    <div class="chat-line">
+                      <div class="avatar">🤖</div>
+                      <div class="bubble bot">
+                        <div class="bot-name">AgriChat Sénégal AI</div>
+                        {html.escape(lang['welcome'])}
+                      </div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
-        for message in st.session_state.messages:
-            if message["role"] == "user":
-                st.markdown(f"""
-                <div class="chat-line user"><div class="bubble user">
-                  {html.escape(message['content'])}
-                  <div class="timestamp">{message.get('time','')}</div>
-                </div></div>
-                """, unsafe_allow_html=True)
-            else:
-                st.markdown(f"""
-                <div class="chat-line"><div class="avatar">🤖</div>
-                  <div class="bubble bot"><div class="bot-name">AgriChat Sénégal AI</div>
-                    {html.escape(message['content']).replace(chr(10), '<br>')}
-                    <div class="timestamp">{message.get('time','')}</div>
-                  </div></div>
-                """, unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+                for message in st.session_state.messages:
+                    if message["role"] == "user":
+                        st.markdown(f"""
+                        <div class="chat-line user">
+                          <div class="bubble user">
+                            {html.escape(message['content'])}
+                            <div class="timestamp">{message.get('time','')}</div>
+                          </div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                    else:
+                        st.markdown(f"""
+                        <div class="chat-line">
+                          <div class="avatar">🤖</div>
+                          <div class="bubble bot">
+                            <div class="bot-name">AgriChat Sénégal AI</div>
+                            {html.escape(message['content']).replace(chr(10), '<br>')}
+                            <div class="timestamp">{message.get('time','')}</div>
+                          </div>
+                        </div>
+                        """, unsafe_allow_html=True)
 
-        st.markdown('<div class="quick-title">Exemples de questions :</div>', unsafe_allow_html=True)
-        quick_cols = st.columns(5)
-        for i, prompt in enumerate(lang["quick"]):
-            with quick_cols[i]:
-                if st.button(prompt, key=f"quick_{st.session_state.language}_{i}", use_container_width=True):
-                    st.session_state.pending_prompt = prompt
-                    st.rerun()
+                # L'indicateur apparaît pendant l'appel réel à l'agent.
+                pending_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
+                processed_count = st.session_state.get("processed_user_count", 0)
+                if pending_count > processed_count:
+                    st.markdown("""
+                    <div class="chat-line">
+                      <div class="avatar">🤖</div>
+                      <div>
+                        <div class="bot-name">Ndiaga écrit</div>
+                        <div class="typing-bubble"><i></i><i></i><i></i></div>
+                      </div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
-        prompt = st.chat_input(lang["placeholder"])
+            st.markdown('<div class="quick-title">Exemples de questions :</div>', unsafe_allow_html=True)
+            quick_cols = st.columns(5)
+            for i, quick_prompt in enumerate(lang["quick"]):
+                with quick_cols[i]:
+                    if st.button(
+                        quick_prompt,
+                        key=f"quick_{st.session_state.language}_{i}",
+                        use_container_width=True
+                    ):
+                        st.session_state.pending_prompt = quick_prompt
+                        st.rerun()
+
+            with st.form("chat_composer", clear_on_submit=True, border=False):
+                input_col, send_col = st.columns([8, 1])
+                with input_col:
+                    typed_prompt = st.text_input(
+                        "Votre message",
+                        placeholder=lang["placeholder"],
+                        label_visibility="collapsed",
+                        key="chat_message_input"
+                    )
+                with send_col:
+                    submitted = st.form_submit_button("➤", use_container_width=True)
+
+        # Traitement des questions saisies ou choisies parmi les suggestions.
+        prompt = None
         if st.session_state.pending_prompt:
-            prompt = st.session_state.pending_prompt
+            prompt = st.session_state.pending_prompt.strip()
             st.session_state.pending_prompt = None
+        elif submitted and typed_prompt and typed_prompt.strip():
+            prompt = typed_prompt.strip()
 
-        if prompt and prompt.strip():
+        if prompt:
             st.session_state.messages.append({
-                "role": "user", "content": prompt.strip(),
+                "role": "user",
+                "content": prompt,
                 "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
             })
             st.rerun()
 
-        # Réponse IA : le spinner Streamlit reste visible pendant l'appel réel au modèle.
         if "processed_user_count" not in st.session_state:
             st.session_state.processed_user_count = 0
+
         user_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
         if user_count > st.session_state.processed_user_count:
-            question = next(m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user")
+            question = next(
+                m["content"] for m in reversed(st.session_state.messages)
+                if m["role"] == "user"
+            )
+
             if not ONLINE:
-                st.error("L'agent IA n'est pas connecté. Consultez le diagnostic et vérifiez Ollama, les modèles et Qdrant.")
-                st.session_state.processed_user_count = user_count
+                answer = (
+                    "Je ne suis pas encore connecté à mon moteur IA. "
+                    "Vérifiez Ollama, les modèles Gemma/BGE-M3 et la connexion Qdrant."
+                )
             else:
-                with st.spinner("Ndiaga rédige sa réponse..."):
-                    try:
-                        instruction = lang["instruction"]
-                        user_message = f"[LANGUE DE RÉPONSE : {st.session_state.language}. {instruction}]\n\n{question}"
-                        result = services["agent"].invoke(
-                            {"messages": [{"role": "user", "content": user_message}]},
-                            config={"configurable": {"thread_id": st.session_state.thread_id}}
-                        )
-                        answer = ""
-                        for msg in reversed(result.get("messages", [])):
-                            if getattr(msg, "type", "") == "ai":
-                                content = getattr(msg, "content", "")
-                                if isinstance(content, str) and content.strip():
-                                    answer = content
+                try:
+                    instruction = lang["instruction"]
+                    user_message = (
+                        f"[LANGUE DE RÉPONSE : {st.session_state.language}. "
+                        f"{instruction}]\\n\\n{question}"
+                    )
+                    result = services["agent"].invoke(
+                        {"messages": [{"role": "user", "content": user_message}]},
+                        config={"configurable": {"thread_id": st.session_state.thread_id}}
+                    )
+                    answer = ""
+                    for msg in reversed(result.get("messages", [])):
+                        if getattr(msg, "type", "") == "ai":
+                            content = getattr(msg, "content", "")
+                            if isinstance(content, str) and content.strip():
+                                answer = content
+                                break
+                            if isinstance(content, list):
+                                answer = "\\n".join(
+                                    part.get("text", "") for part in content
+                                    if isinstance(part, dict) and part.get("type") == "text"
+                                )
+                                if answer:
                                     break
-                                if isinstance(content, list):
-                                    answer = "\n".join(
-                                        part.get("text", "") for part in content
-                                        if isinstance(part, dict) and part.get("type") == "text"
-                                    )
-                                    if answer:
-                                        break
-                        if not answer:
-                            answer = "Je n'ai pas réussi à produire une réponse. Réessayez."
-                    except Exception as exc:
-                        answer = f"Une erreur est survenue pendant la génération : {type(exc).__name__}: {exc}"
-                st.session_state.messages.append({
-                    "role": "assistant", "content": answer,
-                    "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
-                })
-                st.session_state.processed_user_count = user_count
-                st.rerun()
+                    if not answer:
+                        answer = "Je n'ai pas réussi à produire une réponse. Réessayez."
+                except Exception as exc:
+                    answer = (
+                        f"Une erreur est survenue pendant la génération : "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
+            })
+            st.session_state.processed_user_count = user_count
+            st.rerun()
 
         if st.session_state.messages and st.button("🗑️ Effacer la conversation", key="clear_chat"):
             st.session_state.messages = []
             st.session_state.thread_id = str(uuid.uuid4())
+            st.session_state.processed_user_count = 0
             st.rerun()
 
     elif st.session_state.active_page == "Conseils agricoles":
