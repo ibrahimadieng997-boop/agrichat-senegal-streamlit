@@ -1008,10 +1008,11 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
 
 # --------------------------- SERVICES / AGENT ---------------------------
+
 def check_ollama():
     try:
         headers = {
-            "Authorization": f"Bearer {os.getenv('OLLAMA_API_KEY', '')}"
+            "Authorization": f"Bearer {OLLAMA_API_KEY}"
         }
 
         response = requests.get(
@@ -1019,17 +1020,23 @@ def check_ollama():
             headers=headers,
             timeout=30
         )
-
         response.raise_for_status()
 
         models = response.json().get("models", [])
-        names = [m.get("name", "") for m in models]
+        names = [
+            m.get("name", "").split(":")[0]
+            if ":" not in m.get("name", "")
+            else m.get("name", "")
+            for m in models
+        ]
 
+        # Vérification du modèle de conversation
         has_chat = any(
             n == MODEL_CHAT or n.startswith(MODEL_CHAT + ":")
             for n in names
         )
 
+        # Vérification du modèle d'embeddings
         has_embed = any(
             n == MODEL_EMBED or n.startswith(MODEL_EMBED + ":")
             for n in names
@@ -1039,6 +1046,7 @@ def check_ollama():
 
     except Exception as exc:
         return False, False, False, str(exc)
+
 
 def save_callback_request(name, phone, reason):
     record = {
@@ -1103,54 +1111,264 @@ def initialize_agent():
         vectorstore = state["vectorstore"]
 
         @tool
-        def chercher_documents(question: str) -> str:
-            """Recherche dans la base documentaire agricole Qdrant des informations sur les cultures, sols, semences, ravageurs, maladies, élevage et programmes agricoles au Sénégal."""
-            docs = vectorstore.similarity_search(question, k=TOP_K)
-            if not docs:
-                return "Aucun document pertinent n'a été trouvé dans la base documentaire."
-            return "\n\n".join(
-                f"DOCUMENT {i}\n{doc.page_content}\nMétadonnées : {doc.metadata}"
-                for i, doc in enumerate(docs, 1)
+       
+def initialize_agent():
+    """
+    Initialisation complète d'AgriChat Sénégal AI :
+    Ollama Cloud + BGE-M3 + Qdrant Cloud + LangGraph.
+    """
+
+    state = {
+        "agent": None,
+        "vectorstore": None,
+        "ollama_ok": False,
+        "gemma_ok": False,
+        "bge_ok": False,
+        "qdrant_ok": False,
+        "agent_ok": False,
+        "points": 0,
+        "errors": []
+    }
+
+    # =====================================================
+    # 1. VÉRIFICATION D'OLLAMA CLOUD ET DE GEMMA
+    # =====================================================
+
+    ollama_ok, gemma_ok, _, models_or_error = check_ollama()
+
+    state["ollama_ok"] = ollama_ok
+    state["gemma_ok"] = gemma_ok
+
+    if not ollama_ok:
+        state["errors"].append(
+            f"Ollama Cloud inaccessible : {models_or_error}"
+        )
+        return state
+
+    if not gemma_ok:
+        state["errors"].append(
+            f"Modèle {MODEL_CHAT} absent. Modèles détectés : {models_or_error}"
+        )
+        return state
+
+    # =====================================================
+    # 2. INITIALISATION DE BGE-M3
+    # =====================================================
+
+    try:
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="BAAI/bge-m3",
+            model_kwargs={"device": "cpu"}
+        )
+
+        # Test réel du modèle d'embeddings
+        test_embedding = embeddings.embed_query(
+            "Agriculture et développement rural au Sénégal"
+        )
+
+        if not test_embedding:
+            raise RuntimeError("BGE-M3 n'a produit aucun vecteur.")
+
+        state["bge_ok"] = True
+
+    except Exception as exc:
+        state["errors"].append(
+            f"BGE-M3 : {type(exc).__name__}: {exc}"
+        )
+        return state
+
+    # =====================================================
+    # 3. CONNEXION À QDRANT CLOUD
+    # =====================================================
+
+    try:
+        from qdrant_client import QdrantClient
+        from langchain_qdrant import QdrantVectorStore
+
+        if not QDRANT_URL or not QDRANT_API_KEY:
+            raise RuntimeError(
+                "QDRANT_URL et QDRANT_API_KEY doivent être configurés."
             )
 
-        @tool
-        def date_heure_actuelles() -> str:
-            """Retourne la date et l'heure actuelles au Sénégal."""
-            return datetime.now(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M (heure du Sénégal)")
+        client = QdrantClient(
+            url=QDRANT_URL,
+            api_key=QDRANT_API_KEY,
+            timeout=60,
+            check_compatibility=False
+        )
+
+        # Vérifier les collections existantes
+        collections = [
+            collection.name
+            for collection in client.get_collections().collections
+        ]
+
+        if COLLECTION not in collections:
+            raise RuntimeError(
+                f"Collection '{COLLECTION}' introuvable. "
+                f"Collections disponibles : {collections}"
+            )
+
+        # Vérifier le nombre de points
+        info = client.get_collection(COLLECTION)
+
+        state["points"] = info.points_count or 0
+
+        # Réutiliser la collection existante
+        vectorstore = QdrantVectorStore(
+            client=client,
+            collection_name=COLLECTION,
+            embedding=embeddings
+        )
+
+        state["vectorstore"] = vectorstore
+        state["qdrant_ok"] = True
+
+    except Exception as exc:
+        state["errors"].append(
+            f"Qdrant : {type(exc).__name__}: {exc}"
+        )
+        return state
+
+    # =====================================================
+    # 4. INITIALISATION DE GEMMA SUR OLLAMA CLOUD
+    # =====================================================
+
+    try:
+        from langchain_openai import ChatOpenAI
+
+        if not OLLAMA_API_KEY:
+            raise RuntimeError(
+                "OLLAMA_API_KEY est absente des Secrets Streamlit."
+            )
+
+        llm = ChatOpenAI(
+            model=MODEL_CHAT,
+            base_url="https://ollama.com/v1",
+            api_key=OLLAMA_API_KEY,
+            temperature=0,
+            timeout=120,
+            max_retries=2
+        )
+
+        # Test réel de Gemma
+        test_response = llm.invoke(
+            "Réponds simplement : AgriChat est opérationnel."
+        )
+
+        if not test_response.content:
+            raise RuntimeError(
+                "Gemma n'a retourné aucune réponse."
+            )
+
+    except Exception as exc:
+        state["errors"].append(
+            f"Gemma Cloud : {type(exc).__name__}: {exc}"
+        )
+        return state
+
+    # =====================================================
+    # 5. CRÉATION DE L'OUTIL DE RECHERCHE AGRICOLE
+    # =====================================================
+
+    try:
+        from langchain.tools import tool
 
         @tool
-        def transmettre_conseiller(nom: str, telephone: str, motif: str) -> str:
-            """Enregistre localement une demande de rappel par un conseiller agricole. Aucun appel ou SMS automatique n'est envoyé."""
-            save_callback_request(nom, telephone, motif)
-            return "La demande a été enregistrée localement. Un responsable devra consulter le registre."
+        def rechercher_connaissances_agricoles(question: str) -> str:
+            """
+            Recherche des informations agricoles dans la base
+            documentaire AgriChat Sénégal.
+            """
+
+            try:
+                documents = vectorstore.similarity_search(
+                    question,
+                    k=RAG_TOP_K
+                )
+
+                if not documents:
+                    return (
+                        "Aucun document pertinent trouvé dans "
+                        "la base documentaire agricole."
+                    )
+
+                resultats = []
+
+                for i, document in enumerate(documents, start=1):
+                    contenu = document.page_content
+                    metadata = document.metadata
+
+                    resultats.append(
+                        f"DOCUMENT {i}\n"
+                        f"Source : {metadata.get('source', 'Non précisée')}\n"
+                        f"Contenu : {contenu}"
+                    )
+
+                return "\n\n".join(resultats)
+
+            except Exception as exc:
+                return f"Erreur de recherche documentaire : {exc}"
+
+        # =================================================
+        # 6. CRÉATION DE L'AGENT LANGGRAPH
+        # =================================================
+
+        from langchain.agents import create_agent
+        from langgraph.checkpoint.memory import InMemorySaver
 
         system_prompt = """
-Tu es Ndiaga, l'assistant intelligent d'AgriChat Sénégal, destiné à aider les producteurs au Sénégal.
-MISSIONS : répondre aux questions documentées sur les cultures, semences, sols, fertilisation,
-ravageurs, irrigation, élevage et accompagnement agricole.
-RÈGLES :
-1. Pour toute question technique agricole, utilise obligatoirement chercher_documents.
-2. Base tes réponses sur les documents retrouvés. Ne fabrique jamais une dose, un prix,
-une date, une subvention ou une recommandation absente des sources.
-3. Si la base ne contient pas la réponse, dis-le clairement et recommande de consulter un agent agricole.
-4. Ne recommande pas de dosage de pesticide sans source fiable et consignes officielles.
-5. En cas d'intoxication ou d'exposition à un pesticide, recommande une prise en charge médicale urgente.
-6. Une demande de rappel est enregistrée localement uniquement ; ne promets pas un appel automatique.
-7. Réponds dans la langue explicitement demandée par l'utilisateur.
-8. Ne prétends pas que la météo ou les prix sont en temps réel si aucun service actualisé n'est connecté.
-Présente les réponses clairement, avec des étapes pratiques et des précautions.
+Tu es AgriChat Sénégal AI, un assistant intelligent spécialisé
+dans l'agriculture et le développement rural au Sénégal.
+
+Tes missions :
+
+1. Accompagner les agriculteurs sénégalais.
+2. Fournir des informations sur les cultures.
+3. Expliquer les maladies des plantes et les méthodes de prévention.
+4. Conseiller sur les pratiques agricoles.
+5. Aider à comprendre les techniques d'irrigation.
+6. Fournir des informations sur les sols, les semences
+   et les pratiques agricoles durables.
+
+RÈGLES IMPORTANTES :
+
+- Utilise l'outil de recherche documentaire pour les questions
+  nécessitant des informations provenant de la base agricole.
+- Ne prétends jamais qu'une information figure dans les documents
+  si elle n'a pas été retrouvée.
+- Distingue les informations documentaires des connaissances générales.
+- Ne fabrique pas de statistiques agricoles.
+- Réponds dans la langue utilisée par l'utilisateur :
+  français, wolof ou anglais.
+- Utilise un langage simple, pédagogique et professionnel.
+- Organise les réponses avec des titres et des listes lorsque nécessaire.
+- Pour les conseils phytosanitaires, recommande de consulter
+  un spécialiste agricole lorsque la situation l'exige.
 """
-        state["agent"] = create_agent(
+
+        memory = InMemorySaver()
+
+        agent = create_agent(
             model=llm,
-            tools=[chercher_documents, date_heure_actuelles, transmettre_conseiller],
+            tools=[rechercher_connaissances_agricoles],
             system_prompt=system_prompt,
-            checkpointer=InMemorySaver()
+            checkpointer=memory
         )
+
+        state["agent"] = agent
         state["agent_ok"] = True
+
     except Exception as exc:
-        state["errors"].append(f"Agent LangGraph : {type(exc).__name__}: {exc}")
+        state["errors"].append(
+            f"LangGraph : {type(exc).__name__}: {exc}"
+        )
+        return state
 
     return state
+
 
 # --------------------------- SESSION ---------------------------
 if "language" not in st.session_state:
