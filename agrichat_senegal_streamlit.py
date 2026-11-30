@@ -760,6 +760,9 @@ for secret_name in [
 
 # --------------------------- CONFIGURATION ---------------------------
 
+
+# --------------------------- CONFIGURATION OLLAMA ---------------------------
+
 OLLAMA_URL = os.getenv(
     "OLLAMA_BASE_URL",
     "https://ollama.com/api"
@@ -770,13 +773,18 @@ MODEL_CHAT = os.getenv(
     "gemma4:31b"
 )
 
-MODEL_CHAT = os.getenv("OLLAMA_CHAT_MODEL", "gemma4:e4b")
+MODEL_EMBED = os.getenv(
+    "OLLAMA_EMBED_MODEL",
+    "bge-m3"
 )
 
 OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "")
 
+# --------------------------- CONFIGURATION QDRANT ---------------------------
+
 COLLECTION = os.getenv("QDRANT_COLLECTION", "Agrichat")
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
+
 
 st.set_page_config(
     page_title="AgriChat Sénégal AI",
