@@ -64,6 +64,18 @@ st.markdown(r"""
 html,body,[class*="css"]{font-family:Inter,sans-serif}
 .stApp{background:linear-gradient(135deg,#eaf5e7 0%,#f8fcf6 52%,#e2f1dc 100%);color:#14351f}
 .block-container{max-width:1700px;padding: .8rem 1rem 2rem!important}
+.hero-banner{width:100%;margin:0 0 14px;border-radius:24px;overflow:hidden;
+  border:1px solid #cfe6c8;box-shadow:0 12px 30px #124b2924;background:#e9f7e7}
+.hero-banner img{display:block;width:100%;height:auto;max-height:440px;object-fit:cover}
+.hero-fallback{min-height:190px;border-radius:22px;padding:35px;
+  background:linear-gradient(110deg,#064526,#20a64a);color:#fff}
+.hero-fallback-title{font-size:clamp(30px,4vw,58px);font-weight:900}
+.hero-fallback-sub{font-size:18px;font-weight:700;margin-top:12px}
+.chat-heading{display:flex;align-items:center;gap:12px;margin:4px 0 14px;
+  padding:12px 15px;border-radius:15px;background:#e9f7e7;border:1px solid #cfe6c8;color:#064b29}
+.chat-heading>span{font-size:26px}.chat-heading strong{display:block;font-size:17px;font-weight:900}
+.chat-heading small{display:block;font-size:11px;color:#49634e;margin-top:3px}
+
 #MainMenu,footer,[data-testid="stToolbar"]{visibility:hidden}
 header[data-testid="stHeader"]{background:transparent}
 .top-banner{
@@ -127,7 +139,7 @@ header[data-testid="stHeader"]{background:transparent}
 .st-key-left_sidebar .left-foot{margin-top:15px;position:relative;height:205px;min-height:205px;overflow:hidden;border-radius:13px 13px 18px 18px}
 .st-key-left_sidebar .left-foot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .st-key-left_sidebar .left-foot-caption{position:absolute;left:8px;right:8px;bottom:9px;text-align:center;color:#fff;font-size:10px;font-weight:700;text-shadow:0 1px 4px #00351f}
-.chat-panel{background:#ffffffd9;border:1px solid #d6e8d1;border-radius:20px;padding:18px 20px;min-height:760px;box-shadow:0 7px 22px #1b532714}
+.chat-panel{background:#ffffffd9;border:1px solid #d6e8d1;border-radius:20px;padding:14px 16px;min-height:650px;box-shadow:0 7px 22px #1b532714}
 .hero{display:flex;gap:15px;align-items:center;margin:0 0 15px}
 .robot{font-size:66px;filter:drop-shadow(0 5px 5px #86b984)}
 .hero h1{font-size:clamp(26px,2.8vw,40px);font-weight:900;color:#064b29;line-height:1.08;margin:0}
@@ -176,7 +188,7 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
  .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
  .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
- .hero{gap:8px;margin-bottom:10px}.robot{font-size:43px}.hero h1{font-size:24px}.hero-pill{font-size:10px;padding:5px 9px;margin:5px 0}.hero p{font-size:10px}
+ .hero-banner{border-radius:13px;margin-bottom:9px}.chat-heading{padding:9px 10px}
  .chat-area{padding:8px;min-height:320px;max-height:none}
  .avatar{height:31px;width:31px;flex-basis:31px;font-size:18px}
  .bubble{font-size:12px;max-width:92%;padding:9px 10px}
@@ -325,52 +337,31 @@ services = initialize_agent()
 ONLINE = services["ollama_ok"] and services["gemma_ok"] and services["bge_ok"] and services["qdrant_ok"] and services["agent_ok"]
 lang = LANGS[st.session_state.language]
 
-# --------------------------- HEADER PHOTO RÉALISTE ---------------------------
-# Placez agrichat_header_photo.png dans le même dossier que ce fichier Python.
-HEADER_PHOTO = Path(__file__).resolve().parent / "agrichat_header_photo.png"
-HEADER_BACKGROUND = ""
-if HEADER_PHOTO.exists():
-    photo_b64 = base64.b64encode(HEADER_PHOTO.read_bytes()).decode("ascii")
-    HEADER_BACKGROUND = (
-        "background-image:linear-gradient(90deg,rgba(0,48,27,.97) 0%,"
-        "rgba(0,65,34,.91) 34%,rgba(0,70,35,.56) 58%,rgba(0,35,19,.08) 100%),"
-        f"url(data:image/png;base64,{photo_b64});"
+# --------------------------- HERO VISUEL PRINCIPAL ---------------------------
+# Placez agrichat_hero_banner.png dans le même dossier que ce fichier Python.
+HERO_IMAGE = Path(__file__).resolve().parent / "agrichat_hero_banner.png"
+
+if HERO_IMAGE.exists():
+    hero_b64 = base64.b64encode(HERO_IMAGE.read_bytes()).decode("ascii")
+    st.markdown(
+        f"""
+        <div class="hero-banner">
+          <img src="data:image/png;base64,{hero_b64}"
+               alt="AgriChat Sénégal AI — Assistant agricole intelligent">
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 else:
-    HEADER_BACKGROUND = (
-        "background-image:linear-gradient(100deg,#02351e,#07552c 58%,#477f32);"
+    st.markdown(
+        """
+        <div class="hero-fallback">
+          <div class="hero-fallback-title">🌱 AgriChat Sénégal AI</div>
+          <div class="hero-fallback-sub">Assistant Agricole Intelligent • Français | Wolof | English</div>
+        </div>
+        """,
+        unsafe_allow_html=True
     )
-
-# Les deux logos sont les fichiers fournis : drapeau officiel et emblème du ministère.
-HEADER_FLAG = Path(__file__).resolve().parent / "drapeau_senegal_header.png"
-HEADER_CREST = Path(__file__).resolve().parent / "embleme_ministere_agriculture.png"
-
-def image_data_uri(path, fallback):
-    if path.exists():
-        mime = "image/png"
-        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-        return f"data:{mime};base64,{encoded}"
-    return fallback
-
-FLAG_URI = image_data_uri(HEADER_FLAG, "")
-CREST_URI = image_data_uri(HEADER_CREST, "")
-
-st.markdown(f"""
-<div class="top-banner" style="{HEADER_BACKGROUND}">
-  <img class="header-flag" src="{FLAG_URI}" alt="Drapeau du Sénégal">
-  <div class="header-republic">
-    <div class="top-title">RÉPUBLIQUE DU SÉNÉGAL</div>
-    <div class="top-sub">Un Peuple – Un But – Une Foi</div>
-  </div>
-  <img class="header-crest" src="{CREST_URI}" alt="Emblème du ministère de l'Agriculture">
-  <div class="header-divider"></div>
-  <div class="header-ministry">
-    <div class="top-title">Ministère de l’Agriculture,<br>
-      de la Souveraineté Alimentaire<br>et de l’Élevage</div>
-  </div>
-  <div class="top-deco">🚜 🌿</div>
-</div>
-""", unsafe_allow_html=True)
 
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
 left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
@@ -442,16 +433,11 @@ with left:
 
 with center:
     if st.session_state.active_page == "Discussion (Chatbot)":
-        st.markdown(f"""
-        <div class="hero">
-          <div class="robot">🤖</div>
-          <div style="flex:1;min-width:0">
-            <h1>AgriChat Sénégal AI</h1>
-            <div class="hero-pill">🤖 Assistant Agricole Intelligent</div>
-            <p>{html.escape(lang['intro'])}</p>
-          </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
+            '<small>Posez votre question à Ndiaga, votre assistant intelligent.</small></div></div>',
+            unsafe_allow_html=True
+        )
 
         st.markdown('<div class="chat-area">', unsafe_allow_html=True)
         if not st.session_state.messages:
