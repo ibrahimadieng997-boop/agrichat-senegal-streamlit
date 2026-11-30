@@ -2069,19 +2069,30 @@ class BgeM3Embeddings(Embeddings):
         if isinstance(inputs, str):
             inputs = [inputs]
 
+        # Mode Cloudflare Workers AI (endpoint natif /ai/run) ou mode compatible OpenAI.
+        native_cloudflare = EMBED_BASE_URL.endswith("/ai/run")
+
+        if native_cloudflare:
+            url = f"{EMBED_BASE_URL}/{EMBED_MODEL}"
+            payload = {"text": inputs}
+        else:
+            url = f"{EMBED_BASE_URL}/embeddings"
+            payload = {"model": EMBED_MODEL, "input": inputs}
+
         response = requests.post(
-            f"{EMBED_BASE_URL}/embeddings",
+            url,
             headers={
                 "Authorization": f"Bearer {EMBED_API_KEY}",
                 "Content-Type": "application/json",
             },
-            json={"model": EMBED_MODEL, "input": inputs},
+            json=payload,
             timeout=180,
         )
 
         if response.status_code in (401, 403):
             raise RuntimeError(
-                f"EMBED_API_KEY refusée ({response.status_code}). Vérifiez la clé."
+                f"EMBED_API_KEY refusée ({response.status_code}). "
+                f"Détail : {response.text[:200]}"
             )
         if response.status_code == 402:
             raise RuntimeError(
@@ -2089,15 +2100,21 @@ class BgeM3Embeddings(Embeddings):
             )
         if response.status_code == 404:
             raise RuntimeError(
-                f"Endpoint ou modèle introuvable (404) : {EMBED_MODEL}."
+                f"Endpoint ou modèle introuvable (404) : {url}"
             )
 
         response.raise_for_status()
-        data = response.json().get("data")
+        body = response.json()
 
+        if native_cloudflare:
+            vectors = (body.get("result") or {}).get("data")
+            if not isinstance(vectors, list) or not vectors:
+                raise RuntimeError(f"Réponse Cloudflare invalide : {str(body)[:300]}")
+            return vectors
+
+        data = body.get("data")
         if not isinstance(data, list) or not data:
-            raise RuntimeError(f"Réponse d'embedding invalide : {str(data)[:300]}")
-
+            raise RuntimeError(f"Réponse d'embedding invalide : {str(body)[:300]}")
         data = sorted(data, key=lambda item: item.get("index", 0))
         return [item["embedding"] for item in data]
 
