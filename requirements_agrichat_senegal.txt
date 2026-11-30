@@ -1,0 +1,37 @@
+# AgriChat Sénégal AI — dépendances Python
+# Installation : pip install -r requirements.txt
+# Python recommandé : 3.10 à 3.12
+
+# Interface web
+streamlit>=1.40,<2.0
+
+# LangChain, agent et orchestration LangGraph
+langchain>=0.3
+langchain-core>=0.3
+langchain-community>=0.3
+langchain-text-splitters>=0.3
+langchain-ollama>=0.2
+langchain-qdrant>=0.2
+langgraph>=0.2
+langgraph-checkpoint-sqlite>=2.0
+
+# Base vectorielle Qdrant
+qdrant-client>=1.12
+
+# Lecture et traitement des documents PDF
+pypdf>=5.0
+
+# Modèles NLP / traduction multilingue (si le module NLLB est activé)
+torch>=2.2
+transformers>=4.45
+sentencepiece>=0.2
+accelerate>=1.0
+langdetect>=1.0.9
+
+# Données, appels API et visualisations
+pandas>=2.2
+requests>=2.32
+matplotlib>=3.8
+
+# Variables d'environnement (.env), facultatif mais recommandé
+python-dotenv>=1.0
