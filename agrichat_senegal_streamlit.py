@@ -757,11 +757,28 @@ for secret_name in [
     if secret_name in st.secrets:
         os.environ[secret_name] = str(st.secrets[secret_name])
 
+
 # --------------------------- CONFIGURATION ---------------------------
+
 OLLAMA_URL = os.getenv(
     "OLLAMA_BASE_URL",
-    "http://127.0.0.1:11434"
+    "https://ollama.com/api"
 ).rstrip("/")
+
+MODEL_CHAT = os.getenv(
+    "OLLAMA_CHAT_MODEL",
+    "gemma4:31b"
+)
+
+MODEL_EMBED = os.getenv(
+    "OLLAMA_EMBED_MODEL",
+    "bge-m3"
+)
+
+OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "")
+
+COLLECTION = os.getenv("QDRANT_COLLECTION", "Agrichat")
+RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
 
 st.set_page_config(
     page_title="AgriChat Sénégal AI",
@@ -987,12 +1004,33 @@ st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
 # --------------------------- SERVICES / AGENT ---------------------------
 def check_ollama():
     try:
-        resp = requests.get(f"{OLLAMA_URL}/api/tags", timeout=5)
-        resp.raise_for_status()
-        names = [m.get("name", "") for m in resp.json().get("models", [])]
-        has_chat = any(n == MODEL_CHAT or n.startswith(MODEL_CHAT + ":") for n in names)
-        has_embed = any(n == MODEL_EMBED or n.startswith(MODEL_EMBED + ":") for n in names)
+        headers = {
+            "Authorization": f"Bearer {os.getenv('OLLAMA_API_KEY', '')}"
+        }
+
+        response = requests.get(
+            f"{OLLAMA_URL}/tags",
+            headers=headers,
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        models = response.json().get("models", [])
+        names = [m.get("name", "") for m in models]
+
+        has_chat = any(
+            n == MODEL_CHAT or n.startswith(MODEL_CHAT + ":")
+            for n in names
+        )
+
+        has_embed = any(
+            n == MODEL_EMBED or n.startswith(MODEL_EMBED + ":")
+            for n in names
+        )
+
         return True, has_chat, has_embed, names
+
     except Exception as exc:
         return False, False, False, str(exc)
 
