@@ -30,6 +30,7 @@ QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "").strip()
 COLLECTION = os.getenv("QDRANT_COLLECTION", "Agrichat")
 TOP_K = int(os.getenv("RAG_TOP_K", "4"))
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+HERO_IMAGE_PATH = os.path.join(APP_DIR, "agrichat_hero_chevauchant.png")
 REQUESTS_FILE = os.path.join(APP_DIR, "demandes_conseillers_agricoles.jsonl")
 
 LANGS = {
@@ -86,7 +87,21 @@ header[data-testid="stHeader"]{background:transparent}
 .top-sub{font-size:10px;opacity:.96;text-shadow:0 2px 4px #001b10}
 .top-deco{margin-left:auto;font-size:28px;white-space:nowrap;filter:drop-shadow(0 2px 4px #00210f)}
 
-.layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:14px}
+
+.hero-overlap-wrap{
+  position:relative;z-index:8;
+  width:100%;margin-top:-28px;margin-bottom:16px;
+  padding:0 4px;
+}
+.hero-overlap-image{
+  display:block;width:100%;height:auto;max-height:190px;
+  object-fit:cover;object-position:center;
+  border-radius:18px;
+  box-shadow:0 12px 28px #0b44222a;
+  border:1px solid #ffffffb8;
+}
+.layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:0}
+
 
 /* SIDEBAR : fond appliqué au vrai conteneur Streamlit */
 .st-key-left_sidebar{
@@ -175,6 +190,8 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .st-key-left_sidebar .brand-desc{font-size:10px;margin:8px 5px 9px}
  .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
  .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
+ .hero-overlap-wrap{margin-top:-13px;margin-bottom:10px;padding:0 1px}
+ .hero-overlap-image{max-height:145px;border-radius:12px;object-fit:cover}
  .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
  .hero{gap:8px;margin-bottom:10px}.robot{font-size:43px}.hero h1{font-size:24px}.hero-pill{font-size:10px;padding:5px 9px;margin:5px 0}.hero p{font-size:10px}
  .chat-area{padding:8px;min-height:320px;max-height:none}
@@ -372,6 +389,17 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
+# Bannière AgriChat avec robot, titre et texte : chevauche légèrement la bannière officielle.
+if os.path.exists(HERO_IMAGE_PATH):
+    hero_b64 = base64.b64encode(Path(HERO_IMAGE_PATH).read_bytes()).decode("ascii")
+    st.markdown(
+        f'<div class="hero-overlap-wrap"><img class="hero-overlap-image" '
+        f'src="data:image/png;base64,{hero_b64}" alt="AgriChat Sénégal AI — Assistant Agricole Intelligent"></div>',
+        unsafe_allow_html=True
+    )
+else:
+    st.warning("Image de la bannière AgriChat introuvable : placez agrichat_hero_chevauchant.png à côté du fichier Python.")
+
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
 left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
 
@@ -442,17 +470,6 @@ with left:
 
 with center:
     if st.session_state.active_page == "Discussion (Chatbot)":
-        st.markdown(f"""
-        <div class="hero">
-          <div class="robot">🤖</div>
-          <div style="flex:1;min-width:0">
-            <h1>AgriChat Sénégal AI</h1>
-            <div class="hero-pill">🤖 Assistant Agricole Intelligent</div>
-            <p>{html.escape(lang['intro'])}</p>
-          </div>
-        </div>
-        """, unsafe_allow_html=True)
-
         st.markdown('<div class="chat-area">', unsafe_allow_html=True)
         if not st.session_state.messages:
             st.markdown(f"""
