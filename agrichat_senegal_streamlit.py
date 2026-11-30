@@ -18,7 +18,7 @@ st.set_page_config(
     page_title="AgriChat Sénégal AI",
     page_icon="🌱",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="auto",
 )
 
 # --------------------------- CONFIGURATION ---------------------------
@@ -78,8 +78,12 @@ html,body,[class*="css"]{font-family:Inter,sans-serif}
 .chat-heading>span{font-size:26px}.chat-heading strong{display:block;font-size:17px;font-weight:900}
 .chat-heading small{display:block;font-size:11px;color:#49634e;margin-top:3px}
 
-#MainMenu,footer,[data-testid="stToolbar"]{visibility:hidden}
+#MainMenu,footer{visibility:hidden}
 header[data-testid="stHeader"]{background:transparent}
+[data-testid="stSidebarCollapsedControl"]{display:flex!important;visibility:visible!important}
+[data-testid="stSidebarCollapseButton"]{display:flex!important;visibility:visible!important}
+[data-testid="stSidebar"]{background:transparent}
+[data-testid="stSidebar"] > div:first-child{background:linear-gradient(180deg,#003d23 0%,#00502b 58%,#00351f 100%)}
 .top-banner{
  display:flex;align-items:center;gap:13px;min-height:112px;height:112px;padding:10px 18px;
  border-radius:18px;color:#fff;position:relative;isolation:isolate;overflow:hidden;
@@ -101,6 +105,7 @@ header[data-testid="stHeader"]{background:transparent}
 .top-deco{margin-left:auto;font-size:28px;white-space:nowrap;filter:drop-shadow(0 2px 4px #00210f)}
 
 .layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:14px}
+[data-testid="stSidebar"] .st-key-left_sidebar{width:100%}
 
 /* SIDEBAR : fond appliqué au vrai conteneur Streamlit */
 .st-key-left_sidebar{
@@ -149,14 +154,14 @@ header[data-testid="stHeader"]{background:transparent}
 .hero p{font-size:12px;line-height:1.5;margin:0;color:#273d2c}
 .st-key-chat_shell{background:rgba(255,255,255,.76);border:1px solid #d5e8cf;border-radius:22px;padding:12px 13px 12px;box-shadow:0 8px 24px #174c2014;backdrop-filter:blur(8px)}
 /* La bande de discussion reste fixe : seul son contenu défile. */
-.st-key-chat_messages{height:410px;max-height:410px;min-height:410px;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8bc58a transparent;background-image:linear-gradient(rgba(247,253,245,.70),rgba(247,253,245,.70)),url("data:image/webp;base64,__CHAT_BG__");background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid rgba(206,229,197,.95);border-radius:17px;padding:12px 14px;margin-bottom:10px;}
+.st-key-chat_messages{height:410px!important;max-height:410px!important;min-height:260px!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8bc58a transparent;background-image:linear-gradient(rgba(247,253,245,.70),rgba(247,253,245,.70)),url("data:image/webp;base64,__CHAT_BG__");background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid rgba(206,229,197,.95);border-radius:17px;padding:12px 14px;margin-bottom:10px;}
 .st-key-chat_messages [data-testid="stVerticalBlock"]{gap:.22rem!important}
 .st-key-chat_messages [data-testid="stElementContainer"],.st-key-chat_messages [data-testid="stMarkdown"]{margin:0!important;padding:0!important}
 .st-key-chat_messages p{margin:0!important}
 .chat-line{display:flex;gap:9px;margin:6px 0;align-items:flex-end;width:100%}
 .chat-line.user{justify-content:flex-end}
 .avatar{height:36px;width:36px;flex:0 0 36px;border-radius:50%;background:#e3f5dc;border:2px solid #b4d9a9;display:grid;place-items:center;font-size:21px;box-shadow:0 2px 7px #174c2020}
-.bubble{max-width:min(84%,680px);padding:10px 13px;border-radius:15px;line-height:1.45;font-size:13px;box-shadow:0 3px 10px #1e542014;white-space:pre-wrap;overflow-wrap:anywhere;backdrop-filter:blur(5px)}
+.bubble{max-width:min(84%,680px);padding:12px 15px;border-radius:15px;line-height:1.55;font-size:15px;box-shadow:0 3px 10px #1e542014;white-space:pre-wrap;overflow-wrap:anywhere;backdrop-filter:blur(5px)}
 .bubble.user{background:rgba(205,244,198,.91);border:1px solid rgba(169,224,158,.95);border-radius:15px 15px 4px 15px}
 .bubble.bot{background:rgba(255,255,255,.91);border:1px solid rgba(218,235,213,.95);border-radius:5px 15px 15px 15px}
 .bot-name{font-weight:900;color:#07572c;margin-bottom:4px}
@@ -165,11 +170,11 @@ header[data-testid="stHeader"]{background:transparent}
 .typing-bubble i{display:block;width:8px;height:8px;border-radius:50%;background:#159b43;animation:bounce 1.05s infinite}
 .typing-bubble i:nth-child(2){animation-delay:.16s}.typing-bubble i:nth-child(3){animation-delay:.32s}
 @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-6px);opacity:1}}
-.quick-title{font-weight:800;color:#064a27;font-size:12px;margin:9px 0 6px}
+.quick-title{font-weight:800;color:#064a27;font-size:14px;margin:12px 0 8px}
 .st-key-chat_shell [data-testid="stForm"]{margin-top:4px!important}
 .st-key-chat_shell [data-testid="stFormSubmitButton"] button{min-width:46px!important}
-.st-key-chat_shell div[data-testid="stTextInput"] input{border-radius:24px!important;background:#fff!important;border:1px solid #d5e7cf!important;min-height:43px}
-.st-key-chat_shell [data-testid="stFormSubmitButton"] button{border-radius:22px!important;background:linear-gradient(90deg,#0b8b3c,#22b34a)!important;color:#fff!important;border:0!important;min-height:43px;font-size:18px;font-weight:900}
+.st-key-chat_shell div[data-testid="stTextInput"] input{border-radius:24px!important;background:#fff!important;border:1px solid #d5e7cf!important;min-height:50px!important;font-size:16px!important;padding:10px 16px!important}
+.st-key-chat_shell [data-testid="stFormSubmitButton"] button{border-radius:22px!important;background:linear-gradient(90deg,#0b8b3c,#22b34a)!important;color:#fff!important;border:0!important;min-height:50px!important;font-size:21px!important;font-weight:900}
 .st-key-chat_shell [data-testid="stForm"]{border:0!important;padding:0!important}
 .st-key-chat_shell [data-testid="stHorizontalBlock"]{align-items:center}
 .stButton>button{border-radius:18px!important;border:1px solid #b8dcb0!important;background:#f8fff5!important;color:#15582b!important;font-weight:700!important}
@@ -189,23 +194,110 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 .farmer{min-height:145px;border-radius:17px;padding:16px;color:white;background:linear-gradient(120deg,#064b2b,#328c3b);display:flex;flex-direction:column;justify-content:center}
 .farmer strong{font-size:18px;line-height:1.35;color:#ffeb5a}.farmer small{font-size:11px;line-height:1.5;margin-top:7px}
 .footer-note{text-align:center;color:#627c66;font-size:10px;margin-top:7px}
-@media(max-width:1150px){.layout{grid-template-columns:220px minmax(0,1fr)}.right-stack{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){
- .block-container{padding:.35rem .35rem 1rem!important}
- .top-banner{min-height:62px;padding:8px 9px;gap:7px;border-radius:12px}
- .top-banner{min-height:78px;height:auto;padding:7px 8px;gap:6px;background-position:center}.header-flag{width:34px;height:25px}.header-republic{min-width:0}.header-crest{width:36px;height:45px}.header-divider{height:38px}.header-ministry{min-width:0;max-width:none;flex:1}.top-title{font-size:9px}.top-sub{font-size:7px}.top-deco{display:none}
- .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
- .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
- .st-key-left_sidebar .brand-name{font-size:19px}
- .st-key-left_sidebar .brand-desc{font-size:10px;margin:8px 5px 9px}
- .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
- .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
- .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
- .hero-banner{border-radius:13px;margin-bottom:9px}.chat-heading{padding:9px 10px}
- .chat-area{padding:8px;min-height:320px;max-height:none}
- .avatar{height:31px;width:31px;flex-basis:31px;font-size:18px}
- .bubble{font-size:12px;max-width:92%;padding:9px 10px}
- .right-stack{display:flex;flex-direction:column}.service{font-size:9px;min-height:68px}
+
+
+/* Saisie très lisible : contraste, taille et zone tactile */
+.st-key-chat_shell input,
+.st-key-chat_shell textarea,
+.st-key-chat_shell [data-baseweb="input"] input,
+.st-key-chat_shell [data-baseweb="textarea"] textarea {
+  color: #123b22 !important;
+  background: #ffffff !important;
+  font-family: Inter, sans-serif !important;
+  font-size: 17px !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
+  caret-color: #07863b !important;
+}
+.st-key-chat_shell input::placeholder,
+.st-key-chat_shell textarea::placeholder {
+  color: #536b59 !important;
+  opacity: 1 !important;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+}
+.st-key-chat_shell [data-baseweb="input"] > div,
+.st-key-chat_shell [data-baseweb="textarea"] > div {
+  min-height: 56px !important;
+  border: 2px solid #b8d9b2 !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(16,75,36,.07) !important;
+}
+.st-key-chat_shell [data-baseweb="input"] > div:focus-within,
+.st-key-chat_shell [data-baseweb="textarea"] > div:focus-within {
+  border-color: #07863b !important;
+  box-shadow: 0 0 0 3px rgba(7,134,59,.13) !important;
+}
+.st-key-chat_shell [data-testid="stTextInput"] label,
+.st-key-chat_shell [data-testid="stTextArea"] label {
+  color: #164b2a !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+}
+.st-key-chat_shell [data-testid="stFormSubmitButton"] button {
+  min-height: 56px !important;
+  min-width: 56px !important;
+  font-size: 23px !important;
+}
+
+@media (max-width: 1100px) {
+  .block-container{padding: .65rem .7rem 1.5rem!important}
+  .right-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .st-key-chat_messages{height: min(52vh,410px)!important;max-height:min(52vh,410px)!important;min-height:260px!important}
+}
+@media (max-width: 760px) {
+  .block-container{padding:.45rem .55rem 1.2rem!important;max-width:100%!important}
+  header[data-testid="stHeader"]{height:2.8rem!important}
+  [data-testid="stSidebarCollapsedControl"]{top:.35rem!important;left:.35rem!important;z-index:100000!important}
+  [data-testid="stSidebarCollapsedControl"] button,
+  [data-testid="stSidebarCollapseButton"] button{min-width:42px!important;min-height:42px!important}
+  .top-banner{min-height:70px;height:auto;padding:7px 8px;gap:6px;background-position:center}
+  .header-flag{width:32px;height:24px}
+  .header-republic{min-width:0}
+  .header-crest{width:32px;height:42px}
+  .header-divider{height:36px}
+  .header-ministry{min-width:0;max-width:none;flex:1}
+  .top-title{font-size:clamp(8px,2.4vw,11px)}
+  .top-sub{font-size:7px}
+  .top-deco{display:none}
+  .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
+  .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
+  .st-key-left_sidebar .brand-name{font-size:19px}
+  .st-key-left_sidebar .brand-desc{font-size:12px;margin:8px 5px 9px}
+  .st-key-left_sidebar [data-testid="stButton"]>button{min-height:44px!important;font-size:14px!important;padding:9px 10px!important}
+  .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
+  .hero-banner{border-radius:13px;margin-bottom:9px}
+  .hero-banner img{max-height:190px;object-fit:cover}
+  .chat-heading{padding:10px 11px;margin-bottom:10px}
+  .chat-heading>span{font-size:23px}
+  .chat-heading strong{font-size:16px}
+  .chat-heading small{font-size:12px}
+  .st-key-chat_shell{padding:9px!important;border-radius:15px!important}
+  .st-key-chat_messages{height: min(48vh,390px)!important;max-height:min(48vh,390px)!important;min-height:250px!important;padding:9px!important;border-radius:13px!important}
+  .chat-line{gap:6px;margin:7px 0}
+  .avatar{height:30px;width:30px;flex-basis:30px;font-size:17px}
+  .bubble{font-size:14px;line-height:1.5;max-width:calc(100% - 38px);padding:10px 11px}
+  .bot-name{font-size:13px}
+  .timestamp{font-size:11px}
+  .quick-title{font-size:13px;margin:10px 0 7px}
+  .st-key-chat_shell [data-testid="stHorizontalBlock"]{gap:7px!important}
+  .st-key-chat_shell div[data-testid="stTextInput"] input{font-size:17px!important;min-height:54px!important;padding:12px 15px!important}
+  .st-key-chat_shell input::placeholder,.st-key-chat_shell textarea::placeholder{font-size:15px!important;color:#536b59!important;opacity:1!important}
+  .st-key-chat_shell [data-baseweb="input"] > div{min-height:56px!important}
+  .st-key-chat_shell [data-testid="stFormSubmitButton"] button{min-height:54px!important;min-width:54px!important;font-size:22px!important}
+  .st-key-chat_shell [data-testid="stFormSubmitButton"] button{min-height:48px!important}
+  .right-stack{display:flex;flex-direction:column;gap:10px}
+  .right-card,.weather,.farmer{padding:12px}
+  .service{font-size:11px;min-height:72px;padding:9px 4px}
+  .service b{font-size:22px}
+  .farmer strong{font-size:17px}
+  div[data-testid="stSelectbox"] label,div[data-testid="stTextInput"] label,
+  div[data-testid="stTextArea"] label{font-size:14px!important}
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .st-key-chat_messages{height: min(56vh,410px)!important;max-height:min(56vh,410px)!important}
+  .bubble{font-size:15px}
 }
 </style>
 """
@@ -378,7 +470,7 @@ else:
     )
 
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
-left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
+center, right = st.columns([2.35, 1.0], gap="small")
 
 PAGES = [
     ("Discussion (Chatbot)", "⌂"), ("Conseils agricoles", "🌱"),
@@ -388,7 +480,7 @@ PAGES = [
     ("À propos", "ⓘ")
 ]
 
-with left:
+with st.sidebar:
     with st.container(key="left_sidebar"):
         st.markdown("""
         <div class="brand">
