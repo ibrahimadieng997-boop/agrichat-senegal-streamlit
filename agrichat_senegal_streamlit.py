@@ -70,21 +70,46 @@ header[data-testid="stHeader"]{background:transparent}
 .top-sub{font-size:11px;opacity:.9}.crest{font-size:34px;border-left:1px solid #ffffff70;padding-left:15px}
 .top-deco{margin-left:auto;font-size:38px}
 .layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:14px}
-.st-key-left_sidebar{height:100%}
-.left-panel{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 20% 0%,#0b7540 0%,transparent 42%),linear-gradient(180deg,#003d23 0%,#00502b 58%,#00351f 100%);color:white;border-radius:20px;padding:18px 13px 0;min-height:calc(100vh - 118px);display:flex;flex-direction:column;box-shadow:0 12px 28px #063b2028}
-.brand{display:flex;align-items:center;gap:10px;margin:0 3px 0;position:relative;z-index:2}
-.brand-icon{height:58px;width:58px;flex:0 0 58px;border:2px solid #e5d77b;border-radius:50%;display:grid;place-items:center;font-size:31px;background:#064b2d;box-shadow:0 0 0 4px #ffffff0b}
-.brand-name{font-size:23px;font-weight:900;line-height:1.05;letter-spacing:-.7px}.version{font-size:10px;background:#a6e54e;color:#17451e;border-radius:9px;padding:3px 5px;white-space:nowrap}
-.brand-desc{font-size:12px;line-height:1.45;margin:15px 7px 18px;text-align:center;color:#f0f8ee;position:relative;z-index:2}
-.nav-items{display:flex;flex-direction:column;gap:3px;position:relative;z-index:3}
-.st-key-left_sidebar .stButton{margin:0!important}
-.st-key-left_sidebar .stButton>button{height:42px!important;min-height:42px!important;padding:6px 10px!important;border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;color:#fff!important;text-align:left!important;justify-content:flex-start!important;font-size:13px!important;font-weight:650!important;box-shadow:none!important;transition:background .18s ease,border-color .18s ease}
-.st-key-left_sidebar .stButton>button:hover{background:#ffffff16!important;border-color:#ffffff28!important;transform:translateX(2px)}
-.st-key-left_sidebar .stButton>button[kind="primary"]{background:linear-gradient(90deg,#43c91d,#19a63c)!important;border-color:#62df36!important;box-shadow:0 4px 13px #001f1255!important;color:#fff!important}
-.left-foot{margin-top:auto;position:relative;z-index:1;height:205px;min-height:205px;overflow:hidden;border-radius:0 0 18px 18px}
-.left-foot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.left-foot-caption{position:absolute;left:8px;right:8px;bottom:9px;text-align:center;color:#fff;font-size:10px;font-weight:700;text-shadow:0 1px 4px #00351f}
-.left-foot small{display:block;font-size:11px;line-height:1.5}
+
+/* SIDEBAR : fond appliqué au vrai conteneur Streamlit */
+.st-key-left_sidebar{
+  background:
+    radial-gradient(ellipse at 20% 0%,#0b7540 0%,transparent 42%),
+    linear-gradient(180deg,#003d23 0%,#00502b 58%,#00351f 100%) !important;
+  color:#fff !important;
+  border-radius:20px !important;
+  padding:18px 13px 0 !important;
+  min-height:calc(100vh - 118px);
+  height:100%;
+  overflow:hidden;
+  box-shadow:0 12px 28px #063b2028;
+}
+.st-key-left_sidebar [data-testid="stVerticalBlock"]{gap: .35rem !important}
+.st-key-left_sidebar .brand{display:flex;align-items:center;gap:10px;margin:0 3px 0}
+.st-key-left_sidebar .brand-icon{height:58px;width:58px;flex:0 0 58px;border:2px solid #e5d77b;border-radius:50%;display:grid;place-items:center;font-size:31px;background:#064b2d;box-shadow:0 0 0 4px #ffffff0b}
+.st-key-left_sidebar .brand-name{font-size:23px;font-weight:900;line-height:1.05;letter-spacing:-.7px;color:#fff}
+.st-key-left_sidebar .version{font-size:10px;background:#a6e54e;color:#17451e;border-radius:9px;padding:3px 5px;white-space:nowrap}
+.st-key-left_sidebar .brand-desc{font-size:12px;line-height:1.45;margin:12px 7px 15px;text-align:center;color:#f0f8ee}
+.st-key-left_sidebar [data-testid="stButton"]{margin:0!important}
+.st-key-left_sidebar [data-testid="stButton"]>button{
+  width:100%!important;min-height:42px!important;height:auto!important;
+  padding:8px 10px!important;border:1px solid transparent!important;
+  border-radius:10px!important;background:transparent!important;
+  color:#fff!important;text-align:left!important;justify-content:flex-start!important;
+  font-size:13px!important;font-weight:650!important;box-shadow:none!important;
+  white-space:normal!important;line-height:1.25!important;
+}
+.st-key-left_sidebar [data-testid="stButton"]>button:hover{
+  background:#ffffff18!important;border-color:#ffffff30!important;
+  color:#fff!important;transform:translateX(2px)
+}
+.st-key-left_sidebar [data-testid="stButton"]>button[kind="primary"]{
+  background:linear-gradient(90deg,#43c91d,#19a63c)!important;
+  border-color:#62df36!important;box-shadow:0 4px 13px #001f1255!important;color:#fff!important
+}
+.st-key-left_sidebar .left-foot{margin-top:15px;position:relative;height:205px;min-height:205px;overflow:hidden;border-radius:13px 13px 18px 18px}
+.st-key-left_sidebar .left-foot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.st-key-left_sidebar .left-foot-caption{position:absolute;left:8px;right:8px;bottom:9px;text-align:center;color:#fff;font-size:10px;font-weight:700;text-shadow:0 1px 4px #00351f}
 .chat-panel{background:#ffffffd9;border:1px solid #d6e8d1;border-radius:20px;padding:18px 20px;min-height:760px;box-shadow:0 7px 22px #1b532714}
 .hero{display:flex;gap:15px;align-items:center;margin:0 0 15px}
 .robot{font-size:66px;filter:drop-shadow(0 5px 5px #86b984)}
@@ -124,15 +149,15 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 .footer-note{text-align:center;color:#627c66;font-size:10px;margin-top:7px}
 @media(max-width:1150px){.layout{grid-template-columns:220px minmax(0,1fr)}.right-stack{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
- .block-container{padding:.4rem .45rem 1rem!important}
- .top-banner{min-height:66px;padding:9px 12px;gap:9px;border-radius:12px}
- .flag{font-size:26px}.crest{font-size:24px;padding-left:8px}.top-sub{font-size:9px}.top-deco{display:none}
- .layout{display:flex;flex-direction:column;gap:10px}
- .left-panel{min-height:0;padding:12px 10px 0;border-radius:14px}
- .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}.brand-name{font-size:19px}
- .brand-desc{font-size:10px;margin:9px 5px 10px}
- .st-key-left_sidebar .stButton>button{height:38px!important;min-height:38px!important;font-size:11px!important;padding:5px 8px!important}
- .left-foot{height:135px;min-height:135px;margin-top:12px}
+ .block-container{padding:.35rem .35rem 1rem!important}
+ .top-banner{min-height:62px;padding:8px 9px;gap:7px;border-radius:12px}
+ .flag{font-size:23px}.crest{font-size:21px;padding-left:6px}.top-sub{font-size:8px}.top-deco{display:none}
+ .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
+ .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
+ .st-key-left_sidebar .brand-name{font-size:19px}
+ .st-key-left_sidebar .brand-desc{font-size:10px;margin:8px 5px 9px}
+ .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
+ .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
  .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
  .hero{gap:8px;margin-bottom:10px}.robot{font-size:43px}.hero h1{font-size:24px}.hero-pill{font-size:10px;padding:5px 9px;margin:5px 0}.hero p{font-size:10px}
  .chat-area{padding:8px;min-height:320px;max-height:none}
@@ -309,15 +334,13 @@ PAGES = [
 with left:
     with st.container(key="left_sidebar"):
         st.markdown("""
-        <div class="left-panel">
-          <div class="brand">
-            <div class="brand-icon">🌱</div>
-            <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v1.0</span></div></div>
-          </div>
-          <div class="brand-desc">
-            Assistant intelligent pour l'agriculture, l'élevage et la souveraineté alimentaire
-          </div>
-          <div class="nav-items">
+        <div class="brand">
+          <div class="brand-icon">🌱</div>
+          <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v1.0</span></div></div>
+        </div>
+        <div class="brand-desc">
+          Assistant intelligent pour l'agriculture, l'élevage et la souveraineté alimentaire
+        </div>
         """, unsafe_allow_html=True)
 
         for label, icon in PAGES:
@@ -331,47 +354,37 @@ with left:
                 st.session_state.active_page = label
                 st.rerun()
 
-        # Illustration SVG autonome : paysage agricole sénégalais et ruban aux couleurs nationales.
+        # Illustration agricole placée après les boutons, dans le même conteneur vert.
         st.markdown("""
-          </div>
-          <div class="left-foot" aria-label="Illustration agricole du Sénégal">
-            <svg viewBox="0 0 320 205" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="skyAgri" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#0a6338"/>
-                  <stop offset=".55" stop-color="#d9a64b"/>
-                  <stop offset="1" stop-color="#f7d887"/>
-                </linearGradient>
-                <linearGradient id="fieldAgri" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#6fb52d"/>
-                  <stop offset="1" stop-color="#164d24"/>
-                </linearGradient>
-              </defs>
-              <rect width="320" height="205" fill="url(#skyAgri)"/>
-              <circle cx="246" cy="91" r="25" fill="#ffe49a" opacity=".8"/>
-              <path d="M0 139 Q70 111 135 140 T320 132 V205 H0Z" fill="#477e29"/>
-              <path d="M0 153 Q85 127 160 151 T320 147 V205 H0Z" fill="url(#fieldAgri)"/>
-              <g stroke="#b2d94d" stroke-width="2" opacity=".9">
-                <path d="M8 205l25-45m8 45 22-49m17 49 18-42m25 42 18-49m18 49 18-43m23 43 20-50m19 50 18-42m15 42 17-48"/>
-              </g>
-              <!-- Grand baobab -->
-              <path d="M154 158 Q160 127 155 103 Q149 85 132 75 Q145 79 157 93 Q152 65 160 44 Q166 71 165 91 Q180 70 199 67 Q180 83 168 106 Q167 133 176 158Z" fill="#173d20"/>
-              <g fill="#174b25">
-                <ellipse cx="159" cy="49" rx="49" ry="19"/>
-                <ellipse cx="123" cy="61" rx="34" ry="14"/>
-                <ellipse cx="198" cy="59" rx="35" ry="15"/>
-                <ellipse cx="145" cy="36" rx="29" ry="13"/>
-                <ellipse cx="184" cy="37" rx="32" ry="13"/>
-              </g>
-              <path d="M0 178 Q75 166 145 183 T320 174 V205 H0Z" fill="#0b4c27"/>
-              <!-- Ruban tricolore -->
-              <path d="M0 184 Q95 169 180 187 T320 181 V205 H0Z" fill="#087a38"/>
-              <path d="M0 192 Q90 178 180 195 T320 189 V205 H0Z" fill="#f3d22d"/>
-              <path d="M0 199 Q90 187 180 202 T320 197 V205 H0Z" fill="#d83b32"/>
-              <path d="M62 183l4 9 10 1-8 6 3 9-9-5-9 5 3-9-8-6 10-1Z" fill="#087a38"/>
-            </svg>
-            <div class="left-foot-caption">Le numérique au service de l’agriculture sénégalaise 🇸🇳</div>
-          </div>
+        <div class="left-foot" aria-label="Illustration agricole du Sénégal">
+          <svg viewBox="0 0 320 205" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="skyAgri" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0a6338"/><stop offset=".55" stop-color="#d9a64b"/><stop offset="1" stop-color="#f7d887"/>
+              </linearGradient>
+              <linearGradient id="fieldAgri" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#6fb52d"/><stop offset="1" stop-color="#164d24"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="205" fill="url(#skyAgri)"/>
+            <circle cx="246" cy="91" r="25" fill="#ffe49a" opacity=".8"/>
+            <path d="M0 139 Q70 111 135 140 T320 132 V205 H0Z" fill="#477e29"/>
+            <path d="M0 153 Q85 127 160 151 T320 147 V205 H0Z" fill="url(#fieldAgri)"/>
+            <g stroke="#b2d94d" stroke-width="2" opacity=".9">
+              <path d="M8 205l25-45m8 45 22-49m17 49 18-42m25 42 18-49m18 49 18-43m23 43 20-50m19 50 18-42m15 42 17-48"/>
+            </g>
+            <path d="M154 158 Q160 127 155 103 Q149 85 132 75 Q145 79 157 93 Q152 65 160 44 Q166 71 165 91 Q180 70 199 67 Q180 83 168 106 Q167 133 176 158Z" fill="#173d20"/>
+            <g fill="#174b25">
+              <ellipse cx="159" cy="49" rx="49" ry="19"/><ellipse cx="123" cy="61" rx="34" ry="14"/>
+              <ellipse cx="198" cy="59" rx="35" ry="15"/><ellipse cx="145" cy="36" rx="29" ry="13"/><ellipse cx="184" cy="37" rx="32" ry="13"/>
+            </g>
+            <path d="M0 178 Q75 166 145 183 T320 174 V205 H0Z" fill="#0b4c27"/>
+            <path d="M0 184 Q95 169 180 187 T320 181 V205 H0Z" fill="#087a38"/>
+            <path d="M0 192 Q90 178 180 195 T320 189 V205 H0Z" fill="#f3d22d"/>
+            <path d="M0 199 Q90 187 180 202 T320 197 V205 H0Z" fill="#d83b32"/>
+            <path d="M62 183l4 9 10 1-8 6 3 9-9-5-9 5 3-9-8-6 10-1Z" fill="#087a38"/>
+          </svg>
+          <div class="left-foot-caption">Le numérique au service de l’agriculture sénégalaise 🇸🇳</div>
         </div>
         """, unsafe_allow_html=True)
 
