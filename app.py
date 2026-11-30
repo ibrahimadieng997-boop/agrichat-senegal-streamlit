@@ -1854,7 +1854,7 @@ LANGS = {
     "Français": {
         "flag": "🇫🇷", "placeholder": "Écrivez votre question ici...",
         "intro": "Posez vos questions sur les cultures, l’élevage, les intrants, les maladies et les programmes agricoles.",
-        "welcome": "Bonjour ! Je suis Ndiaga, votre assistant agricole. Comment puis-je vous aider ?",
+        "welcome": "Bonjour ! Je suis Dieng Ibrahima, votre assistant agricole. Comment puis-je vous aider ?",
         "quick": ["Conseil culture", "Santé animale", "Maladies des cultures", "Calendrier agricole", "Aides & subventions"],
         "instruction": "Réponds en français clair, simple et professionnel."
     },
@@ -1868,7 +1868,7 @@ LANGS = {
     "English": {
         "flag": "🇬🇧", "placeholder": "Type your question here...",
         "intro": "Ask about crops, livestock, farm inputs, diseases and agricultural support programmes.",
-        "welcome": "Hello! I am Ndiaga, your agricultural assistant. How can I help you?",
+        "welcome": "Hello! I am Dieng Ibrahima, your agricultural assistant. How can I help you?",
         "quick": ["Crop advice", "Animal health", "Crop diseases", "Crop calendar", "Grants & support"],
         "instruction": "Answer in clear, simple and professional English."
     },
@@ -2456,7 +2456,7 @@ with center:
     if st.session_state.active_page == "Discussion (Chatbot)":
         st.markdown(
             '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
-            '<small>Posez votre question à Ndiaga, votre assistant intelligent.</small></div></div>',
+            '<small>Posez votre question à Dieng Ibrahima, votre assistant intelligent.</small></div></div>',
             unsafe_allow_html=True
         )
 
@@ -2506,7 +2506,7 @@ with center:
                       <div class="avatar">🤖</div>
                       <div>
                         <div class="bot-name">Ndiaga écrit</div>
-                        <div class="typing-bubble" aria-label="Ndiaga est en train d’écrire"><i></i><i></i><i></i></div>
+                        <div class="typing-bubble" aria-label="Dieng Ibrahima est en train d’écrire"><i></i><i></i><i></i></div>
                       </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -2632,7 +2632,7 @@ with center:
         st.markdown("## 🌱 Conseils agricoles")
         st.write("Posez une question sur les cultures, les sols, les semences, la fertilisation, l'irrigation ou les ravageurs.")
         q = st.text_area("Votre question", placeholder="Ex. : Comment préparer le sol pour la culture de l'arachide ?")
-        if st.button("Demander à Ndiaga", type="primary") and q.strip():
+        if st.button("Demander à Dieng Ibrahima", type="primary") and q.strip():
             st.session_state.pending_prompt = q.strip()
             st.session_state.active_page = "Discussion (Chatbot)"
             st.rerun()
@@ -2640,7 +2640,7 @@ with center:
     elif st.session_state.active_page == "Élevage":
         st.markdown("## 🐄 Élevage et santé animale")
         q = st.text_area("Décrivez votre question sur l'élevage")
-        if st.button("Interroger Ndiaga", type="primary") and q.strip():
+        if st.button("Interroger Dieng Ibrahima", type="primary") and q.strip():
             st.session_state.pending_prompt = q.strip()
             st.session_state.active_page = "Discussion (Chatbot)"
             st.rerun()
@@ -2674,7 +2674,7 @@ with center:
         st.markdown("## 📊 Prix des marchés")
         st.info("Les prix ne sont pas affichés comme données en temps réel sans source de marché actualisée.")
         q = st.text_input("Produit et marché concernés")
-        if st.button("Demander à Ndiaga") and q.strip():
+        if st.button("Demander à Dieng Ibrahima") and q.strip():
             st.session_state.pending_prompt = q.strip()
             st.session_state.active_page = "Discussion (Chatbot)"
             st.rerun()
