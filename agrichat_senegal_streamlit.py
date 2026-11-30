@@ -57,7 +57,9 @@ LANGS = {
 }
 
 # --------------------------- STYLE ---------------------------
-st.markdown(r"""
+CHAT_BG_PATH = Path(__file__).resolve().parent / "fondse.webp"
+CHAT_BG_B64 = base64.b64encode(CHAT_BG_PATH.read_bytes()).decode("ascii") if CHAT_BG_PATH.exists() else ""
+STYLE = r"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 :root{--g950:#03351f;--g900:#064526;--g800:#075b31;--g700:#087b3c;--g600:#0c9845;--g500:#27b84e;--pale:#e9f7e7;}
@@ -145,22 +147,27 @@ header[data-testid="stHeader"]{background:transparent}
 .hero h1{font-size:clamp(26px,2.8vw,40px);font-weight:900;color:#064b29;line-height:1.08;margin:0}
 .hero-pill{display:inline-block;background:linear-gradient(90deg,#0b8c3e,#20b54a);color:white;padding:7px 17px;border-radius:24px;font-size:13px;font-weight:800;margin:8px 0}
 .hero p{font-size:12px;line-height:1.5;margin:0;color:#273d2c}
-.st-key-chat_shell{background:linear-gradient(180deg,#ffffffef,#f5fbf2);border:1px solid #d5e8cf;border-radius:22px;padding:14px 15px 12px;box-shadow:0 8px 24px #174c2014}
-.st-key-chat_messages{height:330px;overflow-y:auto;background:linear-gradient(180deg,#fbfef9,#f2f9ef);border:1px solid #e0edda;border-radius:16px;padding:10px 12px;margin-bottom:10px}
-.st-key-chat_messages [data-testid="stVerticalBlock"]{gap:.35rem}
-.chat-line{display:flex;gap:9px;margin:10px 0;align-items:flex-end}
+.st-key-chat_shell{background:rgba(255,255,255,.76);border:1px solid #d5e8cf;border-radius:22px;padding:12px 13px 12px;box-shadow:0 8px 24px #174c2014;backdrop-filter:blur(8px)}
+/* La bande de discussion reste fixe : seul son contenu défile. */
+.st-key-chat_messages{height:410px;max-height:410px;min-height:410px;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8bc58a transparent;background-image:linear-gradient(rgba(247,253,245,.70),rgba(247,253,245,.70)),url("data:image/webp;base64,__CHAT_BG__");background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid rgba(206,229,197,.95);border-radius:17px;padding:12px 14px;margin-bottom:10px;}
+.st-key-chat_messages [data-testid="stVerticalBlock"]{gap:.22rem!important}
+.st-key-chat_messages [data-testid="stElementContainer"],.st-key-chat_messages [data-testid="stMarkdown"]{margin:0!important;padding:0!important}
+.st-key-chat_messages p{margin:0!important}
+.chat-line{display:flex;gap:9px;margin:6px 0;align-items:flex-end;width:100%}
 .chat-line.user{justify-content:flex-end}
-.avatar{height:38px;width:38px;flex:0 0 38px;border-radius:50%;background:#e3f5dc;border:2px solid #b4d9a9;display:grid;place-items:center;font-size:22px}
-.bubble{max-width:86%;padding:11px 14px;border-radius:15px;line-height:1.5;font-size:13px;box-shadow:0 2px 8px #1e54200d;white-space:pre-wrap;overflow-wrap:anywhere}
-.bubble.user{background:#d7f3d1;border:1px solid #c1e8b8;border-radius:15px 15px 4px 15px}
-.bubble.bot{background:#fff;border:1px solid #dce9d9;border-radius:5px 15px 15px 15px}
+.avatar{height:36px;width:36px;flex:0 0 36px;border-radius:50%;background:#e3f5dc;border:2px solid #b4d9a9;display:grid;place-items:center;font-size:21px;box-shadow:0 2px 7px #174c2020}
+.bubble{max-width:min(84%,680px);padding:10px 13px;border-radius:15px;line-height:1.45;font-size:13px;box-shadow:0 3px 10px #1e542014;white-space:pre-wrap;overflow-wrap:anywhere;backdrop-filter:blur(5px)}
+.bubble.user{background:rgba(205,244,198,.91);border:1px solid rgba(169,224,158,.95);border-radius:15px 15px 4px 15px}
+.bubble.bot{background:rgba(255,255,255,.91);border:1px solid rgba(218,235,213,.95);border-radius:5px 15px 15px 15px}
 .bot-name{font-weight:900;color:#07572c;margin-bottom:4px}
 .timestamp{font-size:10px;color:#728273;text-align:right;margin-top:4px}
-.typing-bubble{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #dce9d9;border-radius:5px 15px 15px 15px;padding:13px 16px;box-shadow:0 2px 8px #1e54200d}
+.typing-bubble{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);border:1px solid #dce9d9;border-radius:5px 15px 15px 15px;padding:12px 15px;box-shadow:0 2px 8px #1e54200d;min-width:58px}
 .typing-bubble i{display:block;width:8px;height:8px;border-radius:50%;background:#159b43;animation:bounce 1.05s infinite}
 .typing-bubble i:nth-child(2){animation-delay:.16s}.typing-bubble i:nth-child(3){animation-delay:.32s}
 @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-6px);opacity:1}}
 .quick-title{font-weight:800;color:#064a27;font-size:12px;margin:9px 0 6px}
+.st-key-chat_shell [data-testid="stForm"]{margin-top:4px!important}
+.st-key-chat_shell [data-testid="stFormSubmitButton"] button{min-width:46px!important}
 .st-key-chat_shell div[data-testid="stTextInput"] input{border-radius:24px!important;background:#fff!important;border:1px solid #d5e7cf!important;min-height:43px}
 .st-key-chat_shell [data-testid="stFormSubmitButton"] button{border-radius:22px!important;background:linear-gradient(90deg,#0b8b3c,#22b34a)!important;color:#fff!important;border:0!important;min-height:43px;font-size:18px;font-weight:900}
 .st-key-chat_shell [data-testid="stForm"]{border:0!important;padding:0!important}
@@ -201,7 +208,8 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .right-stack{display:flex;flex-direction:column}.service{font-size:9px;min-height:68px}
 }
 </style>
-""", unsafe_allow_html=True)
+"""
+st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
 
 # --------------------------- SERVICES / AGENT ---------------------------
 def check_ollama():
@@ -447,7 +455,7 @@ with center:
 
         # Un seul panneau regroupe les messages, les suggestions et la zone de saisie.
         with st.container(key="chat_shell"):
-            with st.container(key="chat_messages"):
+            with st.container(height=410, key="chat_messages"):
                 if not st.session_state.messages:
                     st.markdown(f"""
                     <div class="chat-line">
@@ -490,7 +498,7 @@ with center:
                       <div class="avatar">🤖</div>
                       <div>
                         <div class="bot-name">Ndiaga écrit</div>
-                        <div class="typing-bubble"><i></i><i></i><i></i></div>
+                        <div class="typing-bubble" aria-label="Ndiaga est en train d’écrire"><i></i><i></i><i></i></div>
                       </div>
                     </div>
                     """, unsafe_allow_html=True)
