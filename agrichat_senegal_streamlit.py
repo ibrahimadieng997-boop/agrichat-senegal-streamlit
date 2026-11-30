@@ -67,21 +67,24 @@ html,body,[class*="css"]{font-family:Inter,sans-serif}
 #MainMenu,footer,[data-testid="stToolbar"]{visibility:hidden}
 header[data-testid="stHeader"]{background:transparent}
 .top-banner{
- display:flex;align-items:center;gap:16px;min-height:100px;padding:12px 22px;
+ display:flex;align-items:center;gap:13px;min-height:112px;height:112px;padding:10px 18px;
  border-radius:18px;color:#fff;position:relative;isolation:isolate;overflow:hidden;
  background-color:#034326;background-position:center 48%;background-size:cover;
  box-shadow:0 8px 22px #124b2938;border:1px solid #ffffff30
 }
 .top-banner:before{
  content:"";position:absolute;inset:0;z-index:-1;
- background:linear-gradient(90deg,rgba(0,48,27,.97) 0%,rgba(0,65,34,.91) 34%,
- rgba(0,70,35,.56) 58%,rgba(0,35,19,.08) 100%)
+ background:linear-gradient(90deg,rgba(0,48,27,.98) 0%,rgba(0,65,34,.94) 35%,
+ rgba(0,70,35,.72) 54%,rgba(0,35,19,.10) 100%)
 }
-.flag{font-size:34px;flex:0 0 auto;text-shadow:0 2px 5px #001b10}
+.header-flag{width:58px;height:42px;object-fit:cover;flex:0 0 auto;border:1px solid #ffffff70;box-shadow:0 2px 8px #001b1066}
+.header-republic{min-width:210px}
+.header-crest{width:62px;height:76px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(0 2px 4px #001b1055)}
+.header-divider{height:64px;border-left:1px solid #ffffff85;flex:0 0 1px}
+.header-ministry{min-width:250px;max-width:390px}
 .top-title{font-size:clamp(12px,1.35vw,19px);font-weight:850;line-height:1.25;text-shadow:0 2px 5px #001b10}
 .top-sub{font-size:10px;opacity:.96;text-shadow:0 2px 4px #001b10}
-.crest{font-size:31px;border-left:1px solid #ffffff85;padding-left:15px;flex:0 0 auto}
-.top-deco{margin-left:auto;font-size:30px;white-space:nowrap;filter:drop-shadow(0 2px 4px #00210f)}
+.top-deco{margin-left:auto;font-size:28px;white-space:nowrap;filter:drop-shadow(0 2px 4px #00210f)}
 
 .layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:14px}
 
@@ -165,7 +168,7 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 @media(max-width:760px){
  .block-container{padding:.35rem .35rem 1rem!important}
  .top-banner{min-height:62px;padding:8px 9px;gap:7px;border-radius:12px}
- .top-banner{min-height:76px;padding:8px 10px;gap:7px;background-position:center}.flag{font-size:22px}.crest{font-size:20px;padding-left:7px}.top-title{font-size:10px}.top-sub{font-size:8px}.top-deco{display:none}
+ .top-banner{min-height:78px;height:auto;padding:7px 8px;gap:6px;background-position:center}.header-flag{width:34px;height:25px}.header-republic{min-width:0}.header-crest{width:36px;height:45px}.header-divider{height:38px}.header-ministry{min-width:0;max-width:none;flex:1}.top-title{font-size:9px}.top-sub{font-size:7px}.top-deco{display:none}
  .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
  .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
  .st-key-left_sidebar .brand-name{font-size:19px}
@@ -338,16 +341,30 @@ else:
         "background-image:linear-gradient(100deg,#02351e,#07552c 58%,#477f32);"
     )
 
+# Les deux logos sont les fichiers fournis : drapeau officiel et emblème du ministère.
+HEADER_FLAG = Path(__file__).resolve().parent / "drapeau_senegal_header.png"
+HEADER_CREST = Path(__file__).resolve().parent / "embleme_ministere_agriculture.png"
+
+def image_data_uri(path, fallback):
+    if path.exists():
+        mime = "image/png"
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        return f"data:{mime};base64,{encoded}"
+    return fallback
+
+FLAG_URI = image_data_uri(HEADER_FLAG, "")
+CREST_URI = image_data_uri(HEADER_CREST, "")
+
 st.markdown(f"""
 <div class="top-banner" style="{HEADER_BACKGROUND}">
-  <div class="flag">🇸🇳</div>
-  <div>
+  <img class="header-flag" src="{FLAG_URI}" alt="Drapeau du Sénégal">
+  <div class="header-republic">
     <div class="top-title">RÉPUBLIQUE DU SÉNÉGAL</div>
     <div class="top-sub">Un Peuple – Un But – Une Foi</div>
   </div>
-  <div class="crest">🌾</div>
-  <div style="height:48px;border-left:1px solid #ffffff90;flex:0 0 1px"></div>
-  <div>
+  <img class="header-crest" src="{CREST_URI}" alt="Emblème du ministère de l'Agriculture">
+  <div class="header-divider"></div>
+  <div class="header-ministry">
     <div class="top-title">Ministère de l’Agriculture,<br>
       de la Souveraineté Alimentaire<br>et de l’Élevage</div>
   </div>
