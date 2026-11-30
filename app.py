@@ -1801,7 +1801,8 @@ import streamlit as st
 from langchain_core.embeddings import Embeddings
 
 # --------------------------- STREAMLIT CLOUD SECRETS ---------------------------
-for secret_name in [
+SECRETS_ERROR = None
+SECRET_NAMES = [
     "QDRANT_URL",
     "QDRANT_API_KEY",
     "QDRANT_COLLECTION",
@@ -1812,15 +1813,16 @@ for secret_name in [
     "LLM_BASE_URL",
     "LLM_MODEL",
     "RAG_TOP_K",
-]:
+]
+for secret_name in SECRET_NAMES:
     try:
         if secret_name in st.secrets:
             os.environ[secret_name] = (
                 str(st.secrets[secret_name]).strip().strip('"').strip("'")
             )
-    except Exception:
-        # Aucun fichier de secrets (exécution locale) : on utilise les variables d'environnement.
-        pass
+    except Exception as exc:
+        # Secrets absents ou TOML invalide : on garde l'erreur pour le diagnostic.
+        SECRETS_ERROR = f"{type(exc).__name__}: {exc}"
 
 
 st.set_page_config(
@@ -2244,6 +2246,25 @@ def initialize_agent():
 
     except Exception as exc:
         state["errors"].append(f"LLM : {type(exc).__name__}: {exc}")
+        # Aide : lister les modèles réellement accessibles avec cette clé.
+        try:
+            models_response = requests.get(
+                f"{LLM_BASE_URL}/models",
+                headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+                timeout=30,
+            )
+            models_response.raise_for_status()
+            ids = sorted(
+                m.get("id", "") for m in models_response.json().get("data", [])
+            )
+            state["errors"].append(
+                "Modèles accessibles avec votre clé (copiez-en un dans LLM_MODEL) : "
+                + ", ".join(ids)
+            )
+        except Exception as list_exc:
+            state["errors"].append(
+                f"Liste des modèles indisponible : {type(list_exc).__name__}: {list_exc}"
+            )
         return state
 
     # 6. Créer l'outil de recherche documentaire et l'agent
@@ -2732,6 +2753,11 @@ with st.expander("🔧 Diagnostic des connexions"):
     st.write("BGE-M3 (embeddings) :", "✅" if services["bge_ok"] else "❌")
     st.write("Qdrant :", "✅" if services["qdrant_ok"] else "❌")
     st.write("Agent LangGraph :", "✅" if services["agent_ok"] else "❌")
+    st.write("Secrets lus par l'application (noms seulement) :")
+    for _name in SECRET_NAMES:
+        st.write(f"- {_name} :", "✅ présent" if os.getenv(_name) else "❌ absent")
+    if SECRETS_ERROR:
+        st.error(f"Lecture des Secrets impossible : {SECRETS_ERROR}")
     st.write("Modèle de chat :", MODEL_CHAT)
     st.write("Collection :", COLLECTION)
     st.write("Vecteurs :", services["points"])
