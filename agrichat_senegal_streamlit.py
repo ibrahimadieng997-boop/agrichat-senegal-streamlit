@@ -770,9 +770,7 @@ MODEL_CHAT = os.getenv(
     "gemma4:31b"
 )
 
-MODEL_EMBED = os.getenv(
-    "OLLAMA_EMBED_MODEL",
-    "bge-m3"
+MODEL_CHAT = os.getenv("OLLAMA_CHAT_MODEL", "gemma4:e4b")
 )
 
 OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "")
