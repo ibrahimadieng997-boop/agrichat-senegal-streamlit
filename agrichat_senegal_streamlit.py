@@ -743,6 +743,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 import streamlit as st
+from langchain_core.embeddings import Embeddings
 # --------------------------- STREAMLIT CLOUD SECRETS ---------------------------
 for secret_name in [
     "QDRANT_URL",
@@ -1038,6 +1039,70 @@ def save_callback_request(name, phone, reason):
     with open(REQUESTS_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+class OllamaCloudEmbeddings(Embeddings):
+    """
+    Adaptateur LangChain pour l'endpoint officiel Ollama Cloud /api/embed.
+    La clé API est transmise explicitement dans Authorization: Bearer.
+    """
+
+    def __init__(self, model: str, api_key: str):
+        self.model = model
+        self.api_key = api_key
+        self.url = "https://ollama.com/api/embed"
+
+    def _embed(self, inputs):
+        response = requests.post(
+            self.url,
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": self.model,
+                "input": inputs,
+            },
+            timeout=180,
+        )
+
+        if response.status_code == 401:
+            raise RuntimeError(
+                "Ollama Cloud refuse la clé API (401 Unauthorized). "
+                "Vérifie le Secret OLLAMA_API_KEY et son accès au modèle BGE-M3."
+            )
+
+        if response.status_code == 404:
+            raise RuntimeError(
+                f"Endpoint ou modèle introuvable (404). Modèle demandé : {self.model}."
+            )
+
+        response.raise_for_status()
+        data = response.json()
+        vectors = data.get("embeddings")
+
+        if not isinstance(vectors, list) or not vectors:
+            raise RuntimeError(
+                f"Réponse d'embedding invalide : {str(data)[:500]}"
+            )
+
+        return vectors
+
+    def embed_query(self, text: str):
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Le texte à vectoriser est vide.")
+        vectors = self._embed(text)
+        return vectors[0]
+
+    def embed_documents(self, texts):
+        if not texts:
+            return []
+        vectors = self._embed(texts)
+        if len(vectors) != len(texts):
+            raise RuntimeError(
+                f"Ollama a retourné {len(vectors)} vecteurs pour {len(texts)} textes."
+            )
+        return vectors
+
+
 @st.cache_resource(show_spinner="Connexion à Ollama, BGE-M3 et Qdrant...")
 def initialize_agent():
     """
@@ -1094,7 +1159,6 @@ def initialize_agent():
     # 3. Imports des composants nécessaires
     try:
         from qdrant_client import QdrantClient
-        from langchain_ollama import OllamaEmbeddings
         from langchain_qdrant import QdrantVectorStore
         from langchain_openai import ChatOpenAI
         from langchain.tools import tool
@@ -1106,14 +1170,9 @@ def initialize_agent():
 
     # 4. Initialiser et tester BGE-M3 sur Ollama Cloud
     try:
-        embeddings = OllamaEmbeddings(
+        embeddings = OllamaCloudEmbeddings(
             model=MODEL_EMBED,
-            base_url=OLLAMA_URL,
-            client_kwargs={
-                "headers": {
-                    "Authorization": f"Bearer {OLLAMA_API_KEY}"
-                }
-            }
+            api_key=OLLAMA_API_KEY
         )
 
         test_vector = embeddings.embed_query(
@@ -1126,7 +1185,9 @@ def initialize_agent():
         state["bge_ok"] = True
 
     except Exception as exc:
-        state["errors"].append(f"BGE-M3 : {type(exc).__name__}: {exc}")
+        state["errors"].append(
+            f"BGE-M3 : {type(exc).__name__}: {exc}"
+        )
         return state
 
     # 5. Connexion à la collection Qdrant existante
