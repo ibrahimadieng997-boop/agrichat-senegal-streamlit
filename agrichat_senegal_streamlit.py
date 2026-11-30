@@ -1601,38 +1601,73 @@ with center:
                         f"{instruction}]\\n\\n{question}"
                     )
                     result = services["agent"].invoke(
-                        {"messages": [{"role": "user", "content": user_message}]},
-                        config={"configurable": {"thread_id": st.session_state.thread_id}}
-                    )
+    {"messages": [{"role": "user", "content": user_message}]},
+    config={
+        "configurable": {
+            "thread_id": st.session_state.thread_id
+        }
+    }
+)
+                    
                     answer = ""
-                    for msg in reversed(result.get("messages", [])):
+
+                    # Récupérer les messages retournés par LangGraph
+                    messages = result.get("messages", [])
+
+                    for msg in reversed(messages):
+
                         if getattr(msg, "type", "") == "ai":
+
                             content = getattr(msg, "content", "")
+
+                            # Réponse sous forme de texte simple
                             if isinstance(content, str) and content.strip():
-                                answer = content
+                                answer = content.strip()
                                 break
-                            if isinstance(content, list):
-                                answer = "\\n".join(
-                                    part.get("text", "") for part in content
-                                    if isinstance(part, dict) and part.get("type") == "text"
-                                )
+
+                            # Réponse sous forme de blocs de contenu
+                            elif isinstance(content, list):
+
+                                text_parts = [
+                                    part.get("text", "")
+                                    for part in content
+                                    if isinstance(part, dict)
+                                    and part.get("type") == "text"
+                                ]
+
+                                answer = "\n".join(
+                                    part for part in text_parts if part.strip()
+                                ).strip()
+
                                 if answer:
                                     break
+
+                    # Vérification de la réponse
                     if not answer:
-                        answer = "Je n'ai pas réussi à produire une réponse. Réessayez."
+                        answer = (
+                            "Je n'ai pas réussi à produire une réponse. "
+                            "Réessayez."
+                        )
+
                 except Exception as exc:
                     answer = (
                         f"Une erreur est survenue pendant la génération : "
                         f"{type(exc).__name__}: {exc}"
                     )
 
+            # Enregistrement de la réponse dans l'historique
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer,
-                "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
+                "time": datetime.now(
+                    ZoneInfo("Africa/Dakar")
+                ).strftime("%H:%M")
             })
+
             st.session_state.processed_user_count = user_count
+
             st.rerun()
+
 
         if st.session_state.messages and st.button("🗑️ Effacer la conversation", key="clear_chat"):
             st.session_state.messages = []
