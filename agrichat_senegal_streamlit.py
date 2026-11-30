@@ -189,55 +189,23 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 .farmer{min-height:145px;border-radius:17px;padding:16px;color:white;background:linear-gradient(120deg,#064b2b,#328c3b);display:flex;flex-direction:column;justify-content:center}
 .farmer strong{font-size:18px;line-height:1.35;color:#ffeb5a}.farmer small{font-size:11px;line-height:1.5;margin-top:7px}
 .footer-note{text-align:center;color:#627c66;font-size:10px;margin-top:7px}
-/* Alignement commun des trois zones et suppression des débordements */
-.st-key-main_columns [data-testid="stHorizontalBlock"]{align-items:stretch!important;gap:14px!important}
-.st-key-main_columns [data-testid="column"]{min-width:0!important;align-self:stretch!important}
-.st-key-main_columns [data-testid="column"]>div{min-width:0!important}
-.st-key-mobile_menu_toggle{display:none}
-.st-key-mobile_nav_panel{display:none}
-.st-key-quick_grid [data-testid="stHorizontalBlock"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px!important}
-.st-key-quick_grid [data-testid="column"]{width:auto!important;min-width:0!important;flex:unset!important}
-.st-key-quick_grid [data-testid="stButton"]>button{height:auto!important;min-height:44px!important;white-space:normal!important;line-height:1.2!important;padding:8px 6px!important;font-size:12px!important}
-@media(max-width:1150px){
- .st-key-mobile_menu_toggle{display:block!important;margin:0 0 10px!important}
- .st-key-mobile_menu_toggle button{background:#075b31!important;color:#fff!important;border:0!important;border-radius:12px!important;min-height:44px!important;font-size:16px!important;font-weight:800!important;padding:8px 16px!important}
- .st-key-mobile_nav_panel{display:block!important;background:linear-gradient(145deg,#064526,#087b3c)!important;border-radius:16px!important;padding:12px!important;margin-bottom:12px!important;box-shadow:0 8px 24px #063b2030!important}
- .st-key-mobile_nav_panel [data-testid="stButton"]>button{width:100%!important;min-height:44px!important;text-align:left!important;justify-content:flex-start!important;background:transparent!important;color:#fff!important;border:1px solid #ffffff30!important;font-size:15px!important}
- .st-key-mobile_nav_panel [data-testid="stButton"]>button[kind="primary"]{background:#25ad45!important;border-color:#75df67!important}
- .st-key-main_columns [data-testid="column"]:nth-child(1){display:none!important}
- .st-key-main_columns [data-testid="column"]:nth-child(2){flex:1 1 60%!important;width:60%!important}
- .st-key-main_columns [data-testid="column"]:nth-child(3){flex:1 1 35%!important;width:35%!important}
- .st-key-main_columns [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important}
- .st-key-chat_messages{height:390px!important;min-height:390px!important;max-height:390px!important}
-}
+@media(max-width:1150px){.layout{grid-template-columns:220px minmax(0,1fr)}.right-stack{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
- .block-container{padding:.45rem .55rem 1rem!important;max-width:100%!important}
- .hero-banner{border-radius:13px;margin-bottom:9px}.hero-banner img{max-height:190px;object-fit:cover}
- .st-key-main_columns [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
- .st-key-chat_shell [data-testid="stForm"] [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important}
- .st-key-main_columns [data-testid="column"]:nth-child(1),.st-key-main_columns [data-testid="column"]:nth-child(3){display:none!important}
- .st-key-main_columns [data-testid="column"]:nth-child(2){display:block!important;width:100%!important;max-width:100%!important}
- .st-key-mobile_menu_toggle button{width:100%!important;min-height:48px!important;font-size:17px!important;text-align:left!important}
- .st-key-mobile_nav_panel{padding:12px!important}
- .st-key-mobile_nav_panel [data-testid="stButton"]>button{font-size:15px!important;min-height:46px!important}
- .chat-heading{padding:11px 12px!important;margin-bottom:10px!important}
- .chat-heading>span{font-size:29px!important}.chat-heading strong{font-size:17px!important}.chat-heading small{font-size:13px!important;line-height:1.4!important}
- .st-key-chat_shell{padding:9px!important;border-radius:17px!important}
- .st-key-chat_messages{height:min(52vh,410px)!important;min-height:300px!important;max-height:410px!important;padding:10px!important}
- .chat-line{gap:7px!important;margin:8px 0!important}
- .avatar{height:34px!important;width:34px!important;flex-basis:34px!important;font-size:19px!important}
- .bubble{font-size:15px!important;line-height:1.5!important;max-width:88%!important;padding:11px 12px!important}
- .bot-name{font-size:14px!important}.timestamp{font-size:11px!important}
- .quick-title{font-size:14px!important;margin:12px 0 8px!important}
- .st-key-quick_grid [data-testid="stHorizontalBlock"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
- .st-key-quick_grid [data-testid="stButton"]>button{font-size:13px!important;min-height:46px!important;padding:8px 7px!important}
- .st-key-chat_shell [data-testid="stTextInput"] input{font-size:16px!important;min-height:50px!important;padding:10px 14px!important}
- .st-key-chat_shell [data-testid="stFormSubmitButton"] button{min-height:50px!important;min-width:52px!important;font-size:20px!important}
- .st-key-chat_shell [data-testid="stForm"] [data-testid="stHorizontalBlock"]{gap:7px!important;align-items:center!important}
- .st-key-chat_shell [data-testid="stForm"] [data-testid="column"]{min-width:0!important}
- .stButton>button{font-size:14px!important;min-height:42px!important}
- div[data-testid="stTextInput"] input,div[data-testid="stTextArea"] textarea,div[data-testid="stSelectbox"] div{font-size:16px!important}
- h1{font-size:25px!important}h2{font-size:21px!important}p{font-size:15px}
+ .block-container{padding:.35rem .35rem 1rem!important}
+ .top-banner{min-height:62px;padding:8px 9px;gap:7px;border-radius:12px}
+ .top-banner{min-height:78px;height:auto;padding:7px 8px;gap:6px;background-position:center}.header-flag{width:34px;height:25px}.header-republic{min-width:0}.header-crest{width:36px;height:45px}.header-divider{height:38px}.header-ministry{min-width:0;max-width:none;flex:1}.top-title{font-size:9px}.top-sub{font-size:7px}.top-deco{display:none}
+ .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
+ .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
+ .st-key-left_sidebar .brand-name{font-size:19px}
+ .st-key-left_sidebar .brand-desc{font-size:10px;margin:8px 5px 9px}
+ .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
+ .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
+ .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
+ .hero-banner{border-radius:13px;margin-bottom:9px}.chat-heading{padding:9px 10px}
+ .chat-area{padding:8px;min-height:320px;max-height:none}
+ .avatar{height:31px;width:31px;flex-basis:31px;font-size:18px}
+ .bubble{font-size:12px;max-width:92%;padding:9px 10px}
+ .right-stack{display:flex;flex-direction:column}.service{font-size:9px;min-height:68px}
 }
 </style>
 """
@@ -378,8 +346,6 @@ if "active_page" not in st.session_state:
     st.session_state.active_page = "Discussion (Chatbot)"
 if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
-if "mobile_menu_open" not in st.session_state:
-    st.session_state.mobile_menu_open = False
 
 services = initialize_agent()
 ONLINE = services["ollama_ok"] and services["gemma_ok"] and services["bge_ok"] and services["qdrant_ok"] and services["agent_ok"]
@@ -412,6 +378,8 @@ else:
     )
 
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
+left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
+
 PAGES = [
     ("Discussion (Chatbot)", "⌂"), ("Conseils agricoles", "🌱"),
     ("Élevage", "🐄"), ("Maladies des cultures", "🌿"),
@@ -420,345 +388,324 @@ PAGES = [
     ("À propos", "ⓘ")
 ]
 
-# Sur téléphone et tablette, le menu latéral devient un panneau repliable.
-if st.button("☰   Menu de navigation", key="mobile_menu_toggle", use_container_width=True):
-    st.session_state.mobile_menu_open = not st.session_state.mobile_menu_open
-    st.rerun()
+with left:
+    with st.container(key="left_sidebar"):
+        st.markdown("""
+        <div class="brand">
+          <div class="brand-icon">🌱</div>
+          <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v1.0</span></div></div>
+        </div>
+        <div class="brand-desc">
+          Assistant intelligent pour l'agriculture, l'élevage et la souveraineté alimentaire
+        </div>
+        """, unsafe_allow_html=True)
 
-if st.session_state.mobile_menu_open:
-    with st.container(key="mobile_nav_panel"):
         for label, icon in PAGES:
+            active = st.session_state.active_page == label
             if st.button(
-                f"{icon}   {label}", key=f"mobile_nav_{label}",
+                f"{icon}   {label}",
+                key=f"nav_{label}",
                 use_container_width=True,
-                type="primary" if st.session_state.active_page == label else "secondary"
+                type="primary" if active else "secondary"
             ):
                 st.session_state.active_page = label
-                st.session_state.mobile_menu_open = False
                 st.rerun()
 
-with st.container(key="main_columns"):
-    left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
+        # Illustration agricole placée après les boutons, dans le même conteneur vert.
+        st.markdown("""
+        <div class="left-foot" aria-label="Illustration agricole du Sénégal">
+          <svg viewBox="0 0 320 205" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="skyAgri" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0a6338"/><stop offset=".55" stop-color="#d9a64b"/><stop offset="1" stop-color="#f7d887"/>
+              </linearGradient>
+              <linearGradient id="fieldAgri" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#6fb52d"/><stop offset="1" stop-color="#164d24"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="205" fill="url(#skyAgri)"/>
+            <circle cx="246" cy="91" r="25" fill="#ffe49a" opacity=".8"/>
+            <path d="M0 139 Q70 111 135 140 T320 132 V205 H0Z" fill="#477e29"/>
+            <path d="M0 153 Q85 127 160 151 T320 147 V205 H0Z" fill="url(#fieldAgri)"/>
+            <g stroke="#b2d94d" stroke-width="2" opacity=".9">
+              <path d="M8 205l25-45m8 45 22-49m17 49 18-42m25 42 18-49m18 49 18-43m23 43 20-50m19 50 18-42m15 42 17-48"/>
+            </g>
+            <path d="M154 158 Q160 127 155 103 Q149 85 132 75 Q145 79 157 93 Q152 65 160 44 Q166 71 165 91 Q180 70 199 67 Q180 83 168 106 Q167 133 176 158Z" fill="#173d20"/>
+            <g fill="#174b25">
+              <ellipse cx="159" cy="49" rx="49" ry="19"/><ellipse cx="123" cy="61" rx="34" ry="14"/>
+              <ellipse cx="198" cy="59" rx="35" ry="15"/><ellipse cx="145" cy="36" rx="29" ry="13"/><ellipse cx="184" cy="37" rx="32" ry="13"/>
+            </g>
+            <path d="M0 178 Q75 166 145 183 T320 174 V205 H0Z" fill="#0b4c27"/>
+            <path d="M0 184 Q95 169 180 187 T320 181 V205 H0Z" fill="#087a38"/>
+            <path d="M0 192 Q90 178 180 195 T320 189 V205 H0Z" fill="#f3d22d"/>
+            <path d="M0 199 Q90 187 180 202 T320 197 V205 H0Z" fill="#d83b32"/>
+            <path d="M62 183l4 9 10 1-8 6 3 9-9-5-9 5 3-9-8-6 10-1Z" fill="#087a38"/>
+          </svg>
+          <div class="left-foot-caption">Le numérique au service de l’agriculture sénégalaise 🇸🇳</div>
+        </div>
+        """, unsafe_allow_html=True)
 
-    with left:
-        with st.container(key="left_sidebar"):
-            st.markdown("""
-            <div class="brand">
-              <div class="brand-icon">🌱</div>
-              <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v1.0</span></div></div>
-            </div>
-            <div class="brand-desc">
-              Assistant intelligent pour l'agriculture, l'élevage et la souveraineté alimentaire
-            </div>
-            """, unsafe_allow_html=True)
+with center:
+    if st.session_state.active_page == "Discussion (Chatbot)":
+        st.markdown(
+            '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
+            '<small>Posez votre question à Ndiaga, votre assistant intelligent.</small></div></div>',
+            unsafe_allow_html=True
+        )
 
-            for label, icon in PAGES:
-                active = st.session_state.active_page == label
-                if st.button(
-                    f"{icon}   {label}",
-                    key=f"nav_{label}",
-                    use_container_width=True,
-                    type="primary" if active else "secondary"
-                ):
-                    st.session_state.active_page = label
-                    st.rerun()
+        # Un seul panneau regroupe les messages, les suggestions et la zone de saisie.
+        with st.container(key="chat_shell"):
+            with st.container(height=410, key="chat_messages"):
+                if not st.session_state.messages:
+                    st.markdown(f"""
+                    <div class="chat-line">
+                      <div class="avatar">🤖</div>
+                      <div class="bubble bot">
+                        <div class="bot-name">AgriChat Sénégal AI</div>
+                        {html.escape(lang['welcome'])}
+                      </div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
-            # Illustration agricole placée après les boutons, dans le même conteneur vert.
-            st.markdown("""
-            <div class="left-foot" aria-label="Illustration agricole du Sénégal">
-              <svg viewBox="0 0 320 205" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <linearGradient id="skyAgri" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#0a6338"/><stop offset=".55" stop-color="#d9a64b"/><stop offset="1" stop-color="#f7d887"/>
-                  </linearGradient>
-                  <linearGradient id="fieldAgri" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#6fb52d"/><stop offset="1" stop-color="#164d24"/>
-                  </linearGradient>
-                </defs>
-                <rect width="320" height="205" fill="url(#skyAgri)"/>
-                <circle cx="246" cy="91" r="25" fill="#ffe49a" opacity=".8"/>
-                <path d="M0 139 Q70 111 135 140 T320 132 V205 H0Z" fill="#477e29"/>
-                <path d="M0 153 Q85 127 160 151 T320 147 V205 H0Z" fill="url(#fieldAgri)"/>
-                <g stroke="#b2d94d" stroke-width="2" opacity=".9">
-                  <path d="M8 205l25-45m8 45 22-49m17 49 18-42m25 42 18-49m18 49 18-43m23 43 20-50m19 50 18-42m15 42 17-48"/>
-                </g>
-                <path d="M154 158 Q160 127 155 103 Q149 85 132 75 Q145 79 157 93 Q152 65 160 44 Q166 71 165 91 Q180 70 199 67 Q180 83 168 106 Q167 133 176 158Z" fill="#173d20"/>
-                <g fill="#174b25">
-                  <ellipse cx="159" cy="49" rx="49" ry="19"/><ellipse cx="123" cy="61" rx="34" ry="14"/>
-                  <ellipse cx="198" cy="59" rx="35" ry="15"/><ellipse cx="145" cy="36" rx="29" ry="13"/><ellipse cx="184" cy="37" rx="32" ry="13"/>
-                </g>
-                <path d="M0 178 Q75 166 145 183 T320 174 V205 H0Z" fill="#0b4c27"/>
-                <path d="M0 184 Q95 169 180 187 T320 181 V205 H0Z" fill="#087a38"/>
-                <path d="M0 192 Q90 178 180 195 T320 189 V205 H0Z" fill="#f3d22d"/>
-                <path d="M0 199 Q90 187 180 202 T320 197 V205 H0Z" fill="#d83b32"/>
-                <path d="M62 183l4 9 10 1-8 6 3 9-9-5-9 5 3-9-8-6 10-1Z" fill="#087a38"/>
-              </svg>
-              <div class="left-foot-caption">Le numérique au service de l’agriculture sénégalaise 🇸🇳</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-    with center:
-        if st.session_state.active_page == "Discussion (Chatbot)":
-            st.markdown(
-                '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
-                '<small>Posez votre question à Ndiaga, votre assistant intelligent.</small></div></div>',
-                unsafe_allow_html=True
-            )
-
-            # Un seul panneau regroupe les messages, les suggestions et la zone de saisie.
-            with st.container(key="chat_shell"):
-                with st.container(height=410, key="chat_messages"):
-                    if not st.session_state.messages:
+                for message in st.session_state.messages:
+                    if message["role"] == "user":
+                        st.markdown(f"""
+                        <div class="chat-line user">
+                          <div class="bubble user">
+                            {html.escape(message['content'])}
+                            <div class="timestamp">{message.get('time','')}</div>
+                          </div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                    else:
                         st.markdown(f"""
                         <div class="chat-line">
                           <div class="avatar">🤖</div>
                           <div class="bubble bot">
                             <div class="bot-name">AgriChat Sénégal AI</div>
-                            {html.escape(lang['welcome'])}
+                            {html.escape(message['content']).replace(chr(10), '<br>')}
+                            <div class="timestamp">{message.get('time','')}</div>
                           </div>
                         </div>
                         """, unsafe_allow_html=True)
 
-                    for message in st.session_state.messages:
-                        if message["role"] == "user":
-                            st.markdown(f"""
-                            <div class="chat-line user">
-                              <div class="bubble user">
-                                {html.escape(message['content'])}
-                                <div class="timestamp">{message.get('time','')}</div>
-                              </div>
-                            </div>
-                            """, unsafe_allow_html=True)
-                        else:
-                            st.markdown(f"""
-                            <div class="chat-line">
-                              <div class="avatar">🤖</div>
-                              <div class="bubble bot">
-                                <div class="bot-name">AgriChat Sénégal AI</div>
-                                {html.escape(message['content']).replace(chr(10), '<br>')}
-                                <div class="timestamp">{message.get('time','')}</div>
-                              </div>
-                            </div>
-                            """, unsafe_allow_html=True)
+                # L'indicateur apparaît pendant l'appel réel à l'agent.
+                pending_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
+                processed_count = st.session_state.get("processed_user_count", 0)
+                if pending_count > processed_count:
+                    st.markdown("""
+                    <div class="chat-line">
+                      <div class="avatar">🤖</div>
+                      <div>
+                        <div class="bot-name">Ndiaga écrit</div>
+                        <div class="typing-bubble" aria-label="Ndiaga est en train d’écrire"><i></i><i></i><i></i></div>
+                      </div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
-                    # L'indicateur apparaît pendant l'appel réel à l'agent.
-                    pending_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
-                    processed_count = st.session_state.get("processed_user_count", 0)
-                    if pending_count > processed_count:
-                        st.markdown("""
-                        <div class="chat-line">
-                          <div class="avatar">🤖</div>
-                          <div>
-                            <div class="bot-name">Ndiaga écrit</div>
-                            <div class="typing-bubble" aria-label="Ndiaga est en train d’écrire"><i></i><i></i><i></i></div>
-                          </div>
-                        </div>
-                        """, unsafe_allow_html=True)
+            st.markdown('<div class="quick-title">Exemples de questions :</div>', unsafe_allow_html=True)
+            quick_cols = st.columns(5)
+            for i, quick_prompt in enumerate(lang["quick"]):
+                with quick_cols[i]:
+                    if st.button(
+                        quick_prompt,
+                        key=f"quick_{st.session_state.language}_{i}",
+                        use_container_width=True
+                    ):
+                        st.session_state.pending_prompt = quick_prompt
+                        st.rerun()
 
-                st.markdown('<div class="quick-title">Exemples de questions :</div>', unsafe_allow_html=True)
-                with st.container(key="quick_grid"):
-                    quick_cols = st.columns(5)
-                    for i, quick_prompt in enumerate(lang["quick"]):
-                        with quick_cols[i]:
-                            if st.button(
-                                quick_prompt,
-                                key=f"quick_{st.session_state.language}_{i}",
-                                use_container_width=True
-                            ):
-                                st.session_state.pending_prompt = quick_prompt
-                                st.rerun()
-
-                with st.form("chat_composer", clear_on_submit=True, border=False):
-                    input_col, send_col = st.columns([8, 1])
-                    with input_col:
-                        typed_prompt = st.text_input(
-                            "Votre message",
-                            placeholder=lang["placeholder"],
-                            label_visibility="collapsed",
-                            key="chat_message_input"
-                        )
-                    with send_col:
-                        submitted = st.form_submit_button("➤", use_container_width=True)
-
-            # Traitement des questions saisies ou choisies parmi les suggestions.
-            prompt = None
-            if st.session_state.pending_prompt:
-                prompt = st.session_state.pending_prompt.strip()
-                st.session_state.pending_prompt = None
-            elif submitted and typed_prompt and typed_prompt.strip():
-                prompt = typed_prompt.strip()
-
-            if prompt:
-                st.session_state.messages.append({
-                    "role": "user",
-                    "content": prompt,
-                    "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
-                })
-                st.rerun()
-
-            if "processed_user_count" not in st.session_state:
-                st.session_state.processed_user_count = 0
-
-            user_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
-            if user_count > st.session_state.processed_user_count:
-                question = next(
-                    m["content"] for m in reversed(st.session_state.messages)
-                    if m["role"] == "user"
-                )
-
-                if not ONLINE:
-                    answer = (
-                        "Je ne suis pas encore connecté à mon moteur IA. "
-                        "Vérifiez Ollama, les modèles Gemma/BGE-M3 et la connexion Qdrant."
+            with st.form("chat_composer", clear_on_submit=True, border=False):
+                input_col, send_col = st.columns([8, 1])
+                with input_col:
+                    typed_prompt = st.text_input(
+                        "Votre message",
+                        placeholder=lang["placeholder"],
+                        label_visibility="collapsed",
+                        key="chat_message_input"
                     )
-                else:
-                    try:
-                        instruction = lang["instruction"]
-                        user_message = (
-                            f"[LANGUE DE RÉPONSE : {st.session_state.language}. "
-                            f"{instruction}]\\n\\n{question}"
-                        )
-                        result = services["agent"].invoke(
-                            {"messages": [{"role": "user", "content": user_message}]},
-                            config={"configurable": {"thread_id": st.session_state.thread_id}}
-                        )
-                        answer = ""
-                        for msg in reversed(result.get("messages", [])):
-                            if getattr(msg, "type", "") == "ai":
-                                content = getattr(msg, "content", "")
-                                if isinstance(content, str) and content.strip():
-                                    answer = content
-                                    break
-                                if isinstance(content, list):
-                                    answer = "\\n".join(
-                                        part.get("text", "") for part in content
-                                        if isinstance(part, dict) and part.get("type") == "text"
-                                    )
-                                    if answer:
-                                        break
-                        if not answer:
-                            answer = "Je n'ai pas réussi à produire une réponse. Réessayez."
-                    except Exception as exc:
-                        answer = (
-                            f"Une erreur est survenue pendant la génération : "
-                            f"{type(exc).__name__}: {exc}"
-                        )
+                with send_col:
+                    submitted = st.form_submit_button("➤", use_container_width=True)
 
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": answer,
-                    "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
-                })
-                st.session_state.processed_user_count = user_count
-                st.rerun()
+        # Traitement des questions saisies ou choisies parmi les suggestions.
+        prompt = None
+        if st.session_state.pending_prompt:
+            prompt = st.session_state.pending_prompt.strip()
+            st.session_state.pending_prompt = None
+        elif submitted and typed_prompt and typed_prompt.strip():
+            prompt = typed_prompt.strip()
 
-            if st.session_state.messages and st.button("🗑️ Effacer la conversation", key="clear_chat"):
-                st.session_state.messages = []
-                st.session_state.thread_id = str(uuid.uuid4())
-                st.session_state.processed_user_count = 0
-                st.rerun()
-
-        elif st.session_state.active_page == "Conseils agricoles":
-            st.markdown("## 🌱 Conseils agricoles")
-            st.write("Posez une question sur les cultures, les sols, les semences, la fertilisation, l'irrigation ou les ravageurs.")
-            q = st.text_area("Votre question", placeholder="Ex. : Comment préparer le sol pour la culture de l'arachide ?")
-            if st.button("Demander à Ndiaga", type="primary") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "Élevage":
-            st.markdown("## 🐄 Élevage et santé animale")
-            q = st.text_area("Décrivez votre question sur l'élevage")
-            if st.button("Interroger Ndiaga", type="primary") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "Maladies des cultures":
-            st.markdown("## 🍃 Maladies et ravageurs")
-            q = st.text_area("Décrivez les symptômes observés, la culture et votre commune")
-            if st.button("Demander une orientation", type="primary") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "Météo & Alerte":
-            st.markdown("## 🌤️ Météo agricole et alertes")
-            st.info("Aucune API météo temps réel n'est connectée dans cette version. Les réponses documentaires ne remplacent pas une prévision actualisée.")
-            q = st.text_input("Votre commune et votre question météo")
-            if st.button("Demander à Ndiaga") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "Calendrier agricole":
-            st.markdown("## 🗓️ Calendrier agricole")
-            q = st.text_area("Culture, région et période concernées")
-            if st.button("Consulter le calendrier") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "Prix des marchés":
-            st.markdown("## 📊 Prix des marchés")
-            st.info("Les prix ne sont pas affichés comme données en temps réel sans source de marché actualisée.")
-            q = st.text_input("Produit et marché concernés")
-            if st.button("Demander à Ndiaga") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "Documents & Guides":
-            st.markdown("## 📄 Documents et guides")
-            st.write("Interrogez les documents agricoles indexés dans la base Qdrant.")
-            q = st.text_input("Que souhaitez-vous retrouver dans les guides ?")
-            if st.button("Rechercher dans les documents") and q.strip():
-                st.session_state.pending_prompt = q.strip()
-                st.session_state.active_page = "Discussion (Chatbot)"
-                st.rerun()
-
-        elif st.session_state.active_page == "À propos":
-            st.markdown("## ℹ️ À propos d'AgriChat Sénégal AI")
-            st.write("Prototype d'assistant conversationnel agricole multilingue développé avec Streamlit, Gemma, BGE-M3, Qdrant et LangGraph.")
-            st.warning("Ce prototype n'est pas présenté comme un service officiellement agréé par le Ministère. Les recommandations doivent être vérifiées par les services techniques compétents.")
-
-    with right:
-        st.markdown('<div class="right-stack">', unsafe_allow_html=True)
-        st.markdown('<div class="right-card">', unsafe_allow_html=True)
-        st.markdown('<div class="lang-title">🌐 Langue / Language</div>', unsafe_allow_html=True)
-        chosen = st.selectbox("Langue", list(LANGS.keys()), index=list(LANGS.keys()).index(st.session_state.language), label_visibility="collapsed")
-        if chosen != st.session_state.language:
-            st.session_state.language = chosen
+        if prompt:
+            st.session_state.messages.append({
+                "role": "user",
+                "content": prompt,
+                "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
+            })
             st.rerun()
-        st.markdown('</div>', unsafe_allow_html=True)
 
-        st.markdown("""
-        <div class="weather">
-          <div class="weather-title">📍 Thiès, Sénégal</div>
-          <div class="weather-flex">
-            <div><div style="font-size:26px">🌤️ <span class="temp">28°C</span></div><small>Exemple illustratif</small></div>
-            <div class="weather-details">💧 Humidité : —<br>💨 Vent : —<br>🌧️ Pluie : —</div>
-          </div>
-        </div>
-        <div class="right-card">
-          <div class="card-title">🌿 Services clés</div>
-          <div class="services">
-            <div class="service"><b>🌱</b>Conseils<br>cultures</div>
-            <div class="service"><b>🐄</b>Élevage<br>& santé animale</div>
-            <div class="service"><b>🔎</b>Maladies<br>des cultures</div>
-            <div class="service"><b>🌤️</b>Météo<br>agricole</div>
-            <div class="service"><b>🗓️</b>Calendrier<br>agricole</div>
-            <div class="service"><b>🤝</b>Programmes<br>agricoles</div>
-          </div>
-        </div>
-        <div class="farmer">
-          <strong>Un accompagnement numérique au service des agriculteurs sénégalais 🌱</strong>
-          <small>Des informations accessibles en français, wolof et anglais.</small>
-        </div>
-        <div class="footer-note">Prototype de démonstration • Données météo non connectées</div>
-        """, unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+        if "processed_user_count" not in st.session_state:
+            st.session_state.processed_user_count = 0
+
+        user_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
+        if user_count > st.session_state.processed_user_count:
+            question = next(
+                m["content"] for m in reversed(st.session_state.messages)
+                if m["role"] == "user"
+            )
+
+            if not ONLINE:
+                answer = (
+                    "Je ne suis pas encore connecté à mon moteur IA. "
+                    "Vérifiez Ollama, les modèles Gemma/BGE-M3 et la connexion Qdrant."
+                )
+            else:
+                try:
+                    instruction = lang["instruction"]
+                    user_message = (
+                        f"[LANGUE DE RÉPONSE : {st.session_state.language}. "
+                        f"{instruction}]\\n\\n{question}"
+                    )
+                    result = services["agent"].invoke(
+                        {"messages": [{"role": "user", "content": user_message}]},
+                        config={"configurable": {"thread_id": st.session_state.thread_id}}
+                    )
+                    answer = ""
+                    for msg in reversed(result.get("messages", [])):
+                        if getattr(msg, "type", "") == "ai":
+                            content = getattr(msg, "content", "")
+                            if isinstance(content, str) and content.strip():
+                                answer = content
+                                break
+                            if isinstance(content, list):
+                                answer = "\\n".join(
+                                    part.get("text", "") for part in content
+                                    if isinstance(part, dict) and part.get("type") == "text"
+                                )
+                                if answer:
+                                    break
+                    if not answer:
+                        answer = "Je n'ai pas réussi à produire une réponse. Réessayez."
+                except Exception as exc:
+                    answer = (
+                        f"Une erreur est survenue pendant la génération : "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
+            })
+            st.session_state.processed_user_count = user_count
+            st.rerun()
+
+        if st.session_state.messages and st.button("🗑️ Effacer la conversation", key="clear_chat"):
+            st.session_state.messages = []
+            st.session_state.thread_id = str(uuid.uuid4())
+            st.session_state.processed_user_count = 0
+            st.rerun()
+
+    elif st.session_state.active_page == "Conseils agricoles":
+        st.markdown("## 🌱 Conseils agricoles")
+        st.write("Posez une question sur les cultures, les sols, les semences, la fertilisation, l'irrigation ou les ravageurs.")
+        q = st.text_area("Votre question", placeholder="Ex. : Comment préparer le sol pour la culture de l'arachide ?")
+        if st.button("Demander à Ndiaga", type="primary") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "Élevage":
+        st.markdown("## 🐄 Élevage et santé animale")
+        q = st.text_area("Décrivez votre question sur l'élevage")
+        if st.button("Interroger Ndiaga", type="primary") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "Maladies des cultures":
+        st.markdown("## 🍃 Maladies et ravageurs")
+        q = st.text_area("Décrivez les symptômes observés, la culture et votre commune")
+        if st.button("Demander une orientation", type="primary") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "Météo & Alerte":
+        st.markdown("## 🌤️ Météo agricole et alertes")
+        st.info("Aucune API météo temps réel n'est connectée dans cette version. Les réponses documentaires ne remplacent pas une prévision actualisée.")
+        q = st.text_input("Votre commune et votre question météo")
+        if st.button("Demander à Ndiaga") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "Calendrier agricole":
+        st.markdown("## 🗓️ Calendrier agricole")
+        q = st.text_area("Culture, région et période concernées")
+        if st.button("Consulter le calendrier") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "Prix des marchés":
+        st.markdown("## 📊 Prix des marchés")
+        st.info("Les prix ne sont pas affichés comme données en temps réel sans source de marché actualisée.")
+        q = st.text_input("Produit et marché concernés")
+        if st.button("Demander à Ndiaga") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "Documents & Guides":
+        st.markdown("## 📄 Documents et guides")
+        st.write("Interrogez les documents agricoles indexés dans la base Qdrant.")
+        q = st.text_input("Que souhaitez-vous retrouver dans les guides ?")
+        if st.button("Rechercher dans les documents") and q.strip():
+            st.session_state.pending_prompt = q.strip()
+            st.session_state.active_page = "Discussion (Chatbot)"
+            st.rerun()
+
+    elif st.session_state.active_page == "À propos":
+        st.markdown("## ℹ️ À propos d'AgriChat Sénégal AI")
+        st.write("Prototype d'assistant conversationnel agricole multilingue développé avec Streamlit, Gemma, BGE-M3, Qdrant et LangGraph.")
+        st.warning("Ce prototype n'est pas présenté comme un service officiellement agréé par le Ministère. Les recommandations doivent être vérifiées par les services techniques compétents.")
+
+with right:
+    st.markdown('<div class="right-stack">', unsafe_allow_html=True)
+    st.markdown('<div class="right-card">', unsafe_allow_html=True)
+    st.markdown('<div class="lang-title">🌐 Langue / Language</div>', unsafe_allow_html=True)
+    chosen = st.selectbox("Langue", list(LANGS.keys()), index=list(LANGS.keys()).index(st.session_state.language), label_visibility="collapsed")
+    if chosen != st.session_state.language:
+        st.session_state.language = chosen
+        st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    st.markdown("""
+    <div class="weather">
+      <div class="weather-title">📍 Thiès, Sénégal</div>
+      <div class="weather-flex">
+        <div><div style="font-size:26px">🌤️ <span class="temp">28°C</span></div><small>Exemple illustratif</small></div>
+        <div class="weather-details">💧 Humidité : —<br>💨 Vent : —<br>🌧️ Pluie : —</div>
+      </div>
+    </div>
+    <div class="right-card">
+      <div class="card-title">🌿 Services clés</div>
+      <div class="services">
+        <div class="service"><b>🌱</b>Conseils<br>cultures</div>
+        <div class="service"><b>🐄</b>Élevage<br>& santé animale</div>
+        <div class="service"><b>🔎</b>Maladies<br>des cultures</div>
+        <div class="service"><b>🌤️</b>Météo<br>agricole</div>
+        <div class="service"><b>🗓️</b>Calendrier<br>agricole</div>
+        <div class="service"><b>🤝</b>Programmes<br>agricoles</div>
+      </div>
+    </div>
+    <div class="farmer">
+      <strong>Un accompagnement numérique au service des agriculteurs sénégalais 🌱</strong>
+      <small>Des informations accessibles en français, wolof et anglais.</small>
+    </div>
+    <div class="footer-note">Prototype de démonstration • Données météo non connectées</div>
+    """, unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
 
 # --------------------------- DIAGNOSTIC DANS SIDEBAR INFO ---------------------------
 with st.expander("🔧 Diagnostic des connexions"):
