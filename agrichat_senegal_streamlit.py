@@ -743,6 +743,25 @@ from zoneinfo import ZoneInfo
 
 import requests
 import streamlit as st
+# --------------------------- STREAMLIT CLOUD SECRETS ---------------------------
+for secret_name in [
+    "QDRANT_URL",
+    "QDRANT_API_KEY",
+    "QDRANT_COLLECTION",
+    "OLLAMA_BASE_URL",
+    "OLLAMA_API_KEY",
+    "OLLAMA_CHAT_MODEL",
+    "OLLAMA_EMBED_MODEL",
+    "RAG_TOP_K",
+]:
+    if secret_name in st.secrets:
+        os.environ[secret_name] = str(st.secrets[secret_name])
+
+# --------------------------- CONFIGURATION ---------------------------
+OLLAMA_URL = os.getenv(
+    "OLLAMA_BASE_URL",
+    "http://127.0.0.1:11434"
+).rstrip("/")
 
 st.set_page_config(
     page_title="AgriChat Sénégal AI",
