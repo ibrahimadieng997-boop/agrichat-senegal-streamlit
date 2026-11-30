@@ -1805,7 +1805,9 @@ for secret_name in [
     "QDRANT_URL",
     "QDRANT_API_KEY",
     "QDRANT_COLLECTION",
-    "HF_TOKEN",
+    "EMBED_API_KEY",
+    "EMBED_BASE_URL",
+    "EMBED_MODEL",
     "LLM_API_KEY",
     "LLM_BASE_URL",
     "LLM_MODEL",
@@ -1830,7 +1832,9 @@ st.set_page_config(
 
 # --------------------------- CONFIGURATION UNIQUE ---------------------------
 
-HF_TOKEN = os.getenv("HF_TOKEN", "").strip()
+EMBED_API_KEY = os.getenv("EMBED_API_KEY", "").strip()
+EMBED_BASE_URL = os.getenv("EMBED_BASE_URL", "https://api.siliconflow.com/v1").rstrip("/")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-m3")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
 MODEL_CHAT = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
@@ -2059,50 +2063,43 @@ def save_callback_request(name, phone, reason):
 
 
 class BgeM3Embeddings(Embeddings):
-    """BAAI/bge-m3 (1024 dimensions) via Hugging Face Inference."""
-
-    URL = (
-        "https://router.huggingface.co/hf-inference/models/"
-        "BAAI/bge-m3/pipeline/feature-extraction"
-    )
+    """BGE-M3 (1024 dimensions) via une API d'embeddings compatible OpenAI."""
 
     def _embed(self, inputs):
         if isinstance(inputs, str):
             inputs = [inputs]
 
         response = requests.post(
-            self.URL,
-            headers={"Authorization": f"Bearer {HF_TOKEN}"},
-            json={"inputs": inputs, "normalize": True},
+            f"{EMBED_BASE_URL}/embeddings",
+            headers={
+                "Authorization": f"Bearer {EMBED_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={"model": EMBED_MODEL, "input": inputs},
             timeout=180,
         )
 
         if response.status_code in (401, 403):
             raise RuntimeError(
-                f"HF_TOKEN refusé ({response.status_code}). "
-                "Vérifiez le token Hugging Face (type Read) dans les Secrets."
+                f"EMBED_API_KEY refusée ({response.status_code}). Vérifiez la clé."
+            )
+        if response.status_code == 402:
+            raise RuntimeError(
+                "Crédits insuffisants chez le fournisseur d'embeddings (402)."
             )
         if response.status_code == 404:
-            raise RuntimeError("Modèle BGE-M3 introuvable sur Hugging Face (404).")
-        if response.status_code == 503:
             raise RuntimeError(
-                "Le modèle BGE-M3 est en cours de chargement (503). "
-                "Réessayez dans une minute."
+                f"Endpoint ou modèle introuvable (404) : {EMBED_MODEL}."
             )
 
         response.raise_for_status()
-        vectors = response.json()
+        data = response.json().get("data")
 
-        if (
-            not isinstance(vectors, list)
-            or not vectors
-            or not isinstance(vectors[0], list)
-        ):
-            raise RuntimeError(
-                f"Réponse d'embedding invalide : {str(vectors)[:300]}"
-            )
+        if not isinstance(data, list) or not data:
+            raise RuntimeError(f"Réponse d'embedding invalide : {str(data)[:300]}")
 
-        return vectors
+        data = sorted(data, key=lambda item: item.get("index", 0))
+        return [item["embedding"] for item in data]
 
     def embed_query(self, text: str):
         if not isinstance(text, str) or not text.strip():
@@ -2117,7 +2114,7 @@ class BgeM3Embeddings(Embeddings):
 def initialize_agent():
     """
     Initialise AgriChat Sénégal AI :
-    BGE-M3 (Hugging Face) + Qdrant Cloud + LLM (Groq, API compatible OpenAI) + LangGraph.
+    BGE-M3 (API embeddings) + Qdrant Cloud + LLM (Groq, API compatible OpenAI) + LangGraph.
     """
     state = {
         "agent": None,
@@ -2132,8 +2129,8 @@ def initialize_agent():
     }
 
     # 1. Vérifier les paramètres indispensables
-    if not HF_TOKEN:
-        state["errors"].append("HF_TOKEN est absent des Secrets Streamlit.")
+    if not EMBED_API_KEY:
+        state["errors"].append("EMBED_API_KEY est absent des Secrets Streamlit.")
         return state
     if not LLM_API_KEY:
         state["errors"].append("LLM_API_KEY est absent des Secrets Streamlit.")
@@ -2715,7 +2712,7 @@ with right:
 with st.expander("🔧 Diagnostic des connexions"):
     st.write("Configuration (clés présentes) :", "✅" if services["ollama_ok"] else "❌")
     st.write("LLM de chat :", "✅" if services["gemma_ok"] else "❌")
-    st.write("BGE-M3 (Hugging Face) :", "✅" if services["bge_ok"] else "❌")
+    st.write("BGE-M3 (embeddings) :", "✅" if services["bge_ok"] else "❌")
     st.write("Qdrant :", "✅" if services["qdrant_ok"] else "❌")
     st.write("Agent LangGraph :", "✅" if services["agent_ok"] else "❌")
     st.write("Modèle de chat :", MODEL_CHAT)
