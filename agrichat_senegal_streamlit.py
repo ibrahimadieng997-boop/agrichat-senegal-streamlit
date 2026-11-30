@@ -67,7 +67,12 @@ html,body,[class*="css"]{font-family:Inter,sans-serif}
 .block-container{max-width:1700px;padding: .8rem 1rem 2rem!important}
 #MainMenu,footer,[data-testid="stToolbar"]{visibility:hidden}
 header[data-testid="stHeader"]{background:transparent}
-.top-banner{
+.header-composition{
+  position:relative;width:100%;margin:0 0 18px;padding:0;
+  isolation:isolate;overflow:visible;
+}
+.stElementContainer:has(.header-composition){margin-bottom:0!important;padding-bottom:0!important}
+.header-composition .top-banner{
  display:flex;align-items:center;gap:13px;min-height:112px;height:112px;padding:10px 18px;
  border-radius:18px;color:#fff;position:relative;isolation:isolate;overflow:hidden;
  background-color:#034326;background-position:center 48%;background-size:cover;
@@ -90,15 +95,15 @@ header[data-testid="stHeader"]{background:transparent}
 
 .hero-overlap-wrap{
   position:relative;z-index:8;
-  width:100%;margin-top:-28px;margin-bottom:16px;
-  padding:0 4px;
+  width:min(100%,1000px);margin:-24px auto 0;
+  padding:0;line-height:0;
 }
 .hero-overlap-image{
-  display:block;width:100%;height:auto;max-height:190px;
-  object-fit:cover;object-position:center;
-  border-radius:18px;
-  box-shadow:0 12px 28px #0b44222a;
-  border:1px solid #ffffffb8;
+  display:block;width:100%;height:auto;max-height:none;
+  object-fit:contain;object-position:center;
+  border-radius:17px;
+  box-shadow:0 10px 24px #0b44222a;
+  border:1px solid #ffffffd9;
 }
 .layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:0}
 
@@ -190,8 +195,10 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .st-key-left_sidebar .brand-desc{font-size:10px;margin:8px 5px 9px}
  .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
  .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
- .hero-overlap-wrap{margin-top:-13px;margin-bottom:10px;padding:0 1px}
- .hero-overlap-image{max-height:145px;border-radius:12px;object-fit:cover}
+ .header-composition{margin-bottom:12px}
+ .header-composition .top-banner{height:78px;min-height:78px;padding:7px 8px;gap:6px}
+ .hero-overlap-wrap{width:96%;margin-top:-13px}
+ .hero-overlap-image{max-height:none;border-radius:12px;object-fit:contain}
  .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
  .hero{gap:8px;margin-bottom:10px}.robot{font-size:43px}.hero h1{font-size:24px}.hero-pill{font-size:10px;padding:5px 9px;margin:5px 0}.hero p{font-size:10px}
  .chat-area{padding:8px;min-height:320px;max-height:none}
@@ -373,32 +380,27 @@ FLAG_URI = image_data_uri(HEADER_FLAG, "")
 CREST_URI = image_data_uri(HEADER_CREST, "")
 
 st.markdown(f"""
-<div class="top-banner" style="{HEADER_BACKGROUND}">
-  <img class="header-flag" src="{FLAG_URI}" alt="Drapeau du Sénégal">
-  <div class="header-republic">
-    <div class="top-title">RÉPUBLIQUE DU SÉNÉGAL</div>
-    <div class="top-sub">Un Peuple – Un But – Une Foi</div>
+<div class="header-composition">
+  <div class="top-banner" style="{HEADER_BACKGROUND}">
+    <img class="header-flag" src="{FLAG_URI}" alt="Drapeau du Sénégal">
+    <div class="header-republic">
+      <div class="top-title">RÉPUBLIQUE DU SÉNÉGAL</div>
+      <div class="top-sub">Un Peuple – Un But – Une Foi</div>
+    </div>
+    <img class="header-crest" src="{CREST_URI}" alt="Emblème du ministère de l'Agriculture">
+    <div class="header-divider"></div>
+    <div class="header-ministry">
+      <div class="top-title">Ministère de l’Agriculture,<br>
+        de la Souveraineté Alimentaire<br>et de l’Élevage</div>
+    </div>
+    <div class="top-deco">🚜 🌿</div>
   </div>
-  <img class="header-crest" src="{CREST_URI}" alt="Emblème du ministère de l'Agriculture">
-  <div class="header-divider"></div>
-  <div class="header-ministry">
-    <div class="top-title">Ministère de l’Agriculture,<br>
-      de la Souveraineté Alimentaire<br>et de l’Élevage</div>
+  <div class="hero-overlap-wrap">
+    <img class="hero-overlap-image" src="data:image/png;base64,{base64.b64encode(Path(HERO_IMAGE_PATH).read_bytes()).decode('ascii') if os.path.exists(HERO_IMAGE_PATH) else ''}"
+         alt="AgriChat Sénégal AI — Assistant Agricole Intelligent">
   </div>
-  <div class="top-deco">🚜 🌿</div>
 </div>
 """, unsafe_allow_html=True)
-
-# Bannière AgriChat avec robot, titre et texte : chevauche légèrement la bannière officielle.
-if os.path.exists(HERO_IMAGE_PATH):
-    hero_b64 = base64.b64encode(Path(HERO_IMAGE_PATH).read_bytes()).decode("ascii")
-    st.markdown(
-        f'<div class="hero-overlap-wrap"><img class="hero-overlap-image" '
-        f'src="data:image/png;base64,{hero_b64}" alt="AgriChat Sénégal AI — Assistant Agricole Intelligent"></div>',
-        unsafe_allow_html=True
-    )
-else:
-    st.warning("Image de la bannière AgriChat introuvable : placez agrichat_hero_chevauchant.png à côté du fichier Python.")
 
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
 left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
