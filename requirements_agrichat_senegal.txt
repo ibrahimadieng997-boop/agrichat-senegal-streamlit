@@ -1,9 +1,10 @@
 streamlit
 requests
 qdrant-client
-langchain>=1.0,<2.0
-langchain-core>=1.0,<2.0
+langchain
+langchain-core
 langchain-ollama
 langchain-qdrant
 langchain-openai
-langgraph>=1.0,<2.0
+langgraph
+
