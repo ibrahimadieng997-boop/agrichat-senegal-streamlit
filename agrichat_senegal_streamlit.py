@@ -6,6 +6,8 @@ import os
 import json
 import uuid
 import html
+import base64
+from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -64,11 +66,23 @@ html,body,[class*="css"]{font-family:Inter,sans-serif}
 .block-container{max-width:1700px;padding: .8rem 1rem 2rem!important}
 #MainMenu,footer,[data-testid="stToolbar"]{visibility:hidden}
 header[data-testid="stHeader"]{background:transparent}
-.top-banner{display:flex;align-items:center;gap:16px;min-height:88px;padding:12px 22px;border-radius:17px;color:white;
- background:linear-gradient(100deg,#02351e,#07552c 58%,#477f32);box-shadow:0 7px 20px #124b292b}
-.flag{font-size:36px}.top-title{font-size:clamp(13px,1.4vw,20px);font-weight:800;line-height:1.3}
-.top-sub{font-size:11px;opacity:.9}.crest{font-size:34px;border-left:1px solid #ffffff70;padding-left:15px}
-.top-deco{margin-left:auto;font-size:38px}
+.top-banner{
+ display:flex;align-items:center;gap:16px;min-height:100px;padding:12px 22px;
+ border-radius:18px;color:#fff;position:relative;isolation:isolate;overflow:hidden;
+ background-color:#034326;background-position:center 48%;background-size:cover;
+ box-shadow:0 8px 22px #124b2938;border:1px solid #ffffff30
+}
+.top-banner:before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(90deg,rgba(0,48,27,.97) 0%,rgba(0,65,34,.91) 34%,
+ rgba(0,70,35,.56) 58%,rgba(0,35,19,.08) 100%)
+}
+.flag{font-size:34px;flex:0 0 auto;text-shadow:0 2px 5px #001b10}
+.top-title{font-size:clamp(12px,1.35vw,19px);font-weight:850;line-height:1.25;text-shadow:0 2px 5px #001b10}
+.top-sub{font-size:10px;opacity:.96;text-shadow:0 2px 4px #001b10}
+.crest{font-size:31px;border-left:1px solid #ffffff85;padding-left:15px;flex:0 0 auto}
+.top-deco{margin-left:auto;font-size:30px;white-space:nowrap;filter:drop-shadow(0 2px 4px #00210f)}
+
 .layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:14px}
 
 /* SIDEBAR : fond appliqué au vrai conteneur Streamlit */
@@ -151,7 +165,7 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 @media(max-width:760px){
  .block-container{padding:.35rem .35rem 1rem!important}
  .top-banner{min-height:62px;padding:8px 9px;gap:7px;border-radius:12px}
- .flag{font-size:23px}.crest{font-size:21px;padding-left:6px}.top-sub{font-size:8px}.top-deco{display:none}
+ .top-banner{min-height:76px;padding:8px 10px;gap:7px;background-position:center}.flag{font-size:22px}.crest{font-size:20px;padding-left:7px}.top-title{font-size:10px}.top-sub{font-size:8px}.top-deco{display:none}
  .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
  .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
  .st-key-left_sidebar .brand-name{font-size:19px}
@@ -308,14 +322,35 @@ services = initialize_agent()
 ONLINE = services["ollama_ok"] and services["gemma_ok"] and services["bge_ok"] and services["qdrant_ok"] and services["agent_ok"]
 lang = LANGS[st.session_state.language]
 
-# --------------------------- HEADER ---------------------------
-st.markdown("""
-<div class="top-banner">
+# --------------------------- HEADER PHOTO RÉALISTE ---------------------------
+# Placez agrichat_header_photo.png dans le même dossier que ce fichier Python.
+HEADER_PHOTO = Path(__file__).resolve().parent / "agrichat_header_photo.png"
+HEADER_BACKGROUND = ""
+if HEADER_PHOTO.exists():
+    photo_b64 = base64.b64encode(HEADER_PHOTO.read_bytes()).decode("ascii")
+    HEADER_BACKGROUND = (
+        "background-image:linear-gradient(90deg,rgba(0,48,27,.97) 0%,"
+        "rgba(0,65,34,.91) 34%,rgba(0,70,35,.56) 58%,rgba(0,35,19,.08) 100%),"
+        f"url(data:image/png;base64,{photo_b64});"
+    )
+else:
+    HEADER_BACKGROUND = (
+        "background-image:linear-gradient(100deg,#02351e,#07552c 58%,#477f32);"
+    )
+
+st.markdown(f"""
+<div class="top-banner" style="{HEADER_BACKGROUND}">
   <div class="flag">🇸🇳</div>
-  <div><div class="top-title">RÉPUBLIQUE DU SÉNÉGAL</div><div class="top-sub">Un Peuple – Un But – Une Foi</div></div>
+  <div>
+    <div class="top-title">RÉPUBLIQUE DU SÉNÉGAL</div>
+    <div class="top-sub">Un Peuple – Un But – Une Foi</div>
+  </div>
   <div class="crest">🌾</div>
-  <div style="height:48px;border-left:1px solid #ffffff70"></div>
-  <div><div class="top-title">Ministère de l’Agriculture,<br>de la Souveraineté Alimentaire<br>et de l’Élevage</div></div>
+  <div style="height:48px;border-left:1px solid #ffffff90;flex:0 0 1px"></div>
+  <div>
+    <div class="top-title">Ministère de l’Agriculture,<br>
+      de la Souveraineté Alimentaire<br>et de l’Élevage</div>
+  </div>
   <div class="top-deco">🚜 🌿</div>
 </div>
 """, unsafe_allow_html=True)
