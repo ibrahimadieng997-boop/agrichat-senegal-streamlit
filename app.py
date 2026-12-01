@@ -2842,6 +2842,15 @@ PROFILE_DATA_URI = ""
 if PROFILE_IMAGE.exists():
     _profile_mime = "image/webp"
     PROFILE_DATA_URI = f"data:{_profile_mime};base64," + base64.b64encode(PROFILE_IMAGE.read_bytes()).decode("ascii")
+
+# Photographies réalistes d'illustration utilisées dans les cartes de services.
+SERVICE_CARD_IMAGES = [
+    Path(APP_DIR) / "assets" / "service_cards" / "conseils_cultures.webp",
+    Path(APP_DIR) / "assets" / "service_cards" / "elevage.webp",
+    Path(APP_DIR) / "assets" / "service_cards" / "maladies_cultures.webp",
+    Path(APP_DIR) / "assets" / "service_cards" / "meteo_agricole.webp",
+    Path(APP_DIR) / "assets" / "service_cards" / "programmes_subventions.webp",
+]
 REQUESTS_FILE = os.path.join(APP_DIR, "demandes_conseillers_agricoles.jsonl")
 
 LANGS = {
@@ -2961,7 +2970,7 @@ header[data-testid="stHeader"]{background:transparent}
 .hero p{font-size:12px;line-height:1.5;margin:0;color:#273d2c}
 .st-key-chat_shell{background:rgba(255,255,255,.76);border:1px solid #d5e8cf;border-radius:22px;padding:12px 13px 12px;box-shadow:0 8px 24px #174c2014;backdrop-filter:blur(8px)}
 /* La bande de discussion reste fixe : seul son contenu défile. */
-.st-key-chat_messages{height:410px;max-height:410px;min-height:410px;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8bc58a transparent;background-image:linear-gradient(rgba(247,253,245,.70),rgba(247,253,245,.70)),url("data:image/webp;base64,__CHAT_BG__");background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid rgba(206,229,197,.95);border-radius:17px;padding:12px 14px;margin-bottom:10px;}
+.st-key-chat_messages{height:520px;max-height:520px;min-height:520px;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8bc58a transparent;background:#f8fcf9!important;background-image:none!important;border:1px solid #dcebe0;border-radius:18px;padding:18px 20px;margin-bottom:12px;}
 .st-key-chat_messages [data-testid="stVerticalBlock"]{gap:.22rem!important}
 .st-key-chat_messages [data-testid="stElementContainer"],.st-key-chat_messages [data-testid="stMarkdown"]{margin:0!important;padding:0!important}
 .st-key-chat_messages p{margin:0!important}
@@ -3087,22 +3096,38 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 .st-key-chat_shell{padding:16px!important;border-radius:24px!important;
  background:rgba(255,255,255,.88)!important;border:1px solid #d8e9dd!important;
  box-shadow:0 12px 34px #0a452515!important}
-.st-key-chat_messages{height:510px!important;max-height:510px!important;min-height:510px!important;
- border-radius:19px!important;padding:18px!important;
- background-image:linear-gradient(rgba(249,255,250,.76),rgba(249,255,250,.76)),url("data:image/webp;base64,__CHAT_BG__")!important}
-.chat-line{gap:11px!important;margin:11px 0!important}
+.st-key-chat_messages{height:520px!important;max-height:520px!important;min-height:520px!important;
+ border-radius:20px!important;padding:20px!important;background:#f9fcfa!important;background-image:none!important;
+ border:1px solid #dfece3!important;box-shadow:inset 0 1px 0 #fff!important}
+.chat-line{gap:12px!important;margin:13px 0!important;align-items:flex-start!important}
 .avatar{width:42px!important;height:42px!important;flex:0 0 42px!important;
  border:2px solid #c9e7ce!important;background:#effaf0!important}
 .avatar-photo{width:42px;height:42px;flex:0 0 42px;object-fit:cover;object-position:center 25%;
  border-radius:50%;border:2px solid #fff;box-shadow:0 3px 10px #16482a24}
-.bubble{font-size:13px!important;line-height:1.55!important;padding:13px 16px!important;
- max-width:min(84%,720px)!important;border-radius:17px!important}
+.bubble{font-size:14px!important;line-height:1.58!important;padding:15px 18px!important;
+ max-width:min(86%,760px)!important;border-radius:18px!important;box-shadow:0 5px 16px #17482a0d!important}
 .bubble.user{background:linear-gradient(135deg,#dff8df,#c9f0d0)!important;
  border:1px solid #b9e5c0!important;border-radius:17px 17px 5px 17px!important}
-.bubble.bot{background:#fff!important;border:1px solid #e1eee4!important;
- border-radius:5px 17px 17px 17px!important}
+.bubble.bot{background:#fff!important;border:1px solid #e2ece5!important;
+ border-radius:7px 18px 18px 18px!important;color:#233b2c!important}
 .bot-name{font-size:12px!important;letter-spacing:.1px!important}
-.quick-title{font-size:13px!important;margin:13px 0 8px!important}
+.quick-title{font-size:13px!important;margin:14px 0 9px!important;color:#07532e!important;font-weight:850!important}
+/* Cartes de suggestions dans le fil de discussion */
+.st-key-chat_messages [data-testid="stHorizontalBlock"]{gap:9px!important;align-items:stretch!important}
+.st-key-chat_messages [data-testid="stImage"] img{
+ height:86px!important;width:100%!important;object-fit:cover!important;
+ border-radius:11px!important;display:block!important;
+}
+.st-key-chat_messages [data-testid="stButton"]>button{
+ min-height:46px!important;height:auto!important;padding:8px 6px!important;
+ white-space:normal!important;line-height:1.25!important;text-align:center!important;
+ border-radius:12px!important;background:linear-gradient(180deg,#ffffff,#f1faf2)!important;
+ border:1px solid #d8eadc!important;color:#145b32!important;font-size:11px!important;
+ font-weight:850!important;box-shadow:0 3px 9px #16482a0b!important;
+}
+.st-key-chat_messages [data-testid="stButton"]>button:hover{
+ border-color:#42b765!important;background:#effaf0!important;transform:translateY(-2px)!important;
+}
 .st-key-chat_shell [data-testid="stForm"]{margin-top:9px!important}
 .st-key-chat_shell div[data-testid="stTextInput"] input{
  min-height:50px!important;border-radius:28px!important;padding-left:18px!important;
@@ -3135,7 +3160,11 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .profile-top-avatar,.profile-top-fallback{width:36px;height:36px}
  .layout{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
  .st-key-left_sidebar{min-height:0!important;padding:12px 10px!important}
- .st-key-chat_messages{height:430px!important;min-height:430px!important;max-height:430px!important;padding:10px!important}
+ .st-key-chat_messages{height:500px!important;min-height:500px!important;max-height:500px!important;padding:12px!important}
+ .st-key-chat_messages [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:6px!important}
+ .st-key-chat_messages [data-testid="stHorizontalBlock"] [data-testid="column"]{min-width:30%!important;flex:1 1 30%!important}
+ .st-key-chat_messages [data-testid="stImage"] img{height:76px!important}
+ .st-key-chat_messages [data-testid="stButton"]>button{min-height:48px!important;font-size:10px!important;padding:7px 4px!important}
  .st-key-chat_shell{padding:9px!important}
  .bubble{font-size:12px!important;max-width:88%!important;padding:10px 11px!important}
  .avatar-photo,.avatar{width:33px!important;height:33px!important;flex-basis:33px!important}
@@ -3143,7 +3172,7 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .service{min-height:72px!important}
 }
 @media(min-width:761px) and (max-width:1150px){
- .st-key-chat_messages{height:470px!important;min-height:470px!important;max-height:470px!important}
+ .st-key-chat_messages{height:500px!important;min-height:500px!important;max-height:500px!important}
 }
 
 </style>
@@ -3578,7 +3607,7 @@ with center:
         typed_prompt = ""
 
         with st.container(key="chat_shell"):
-            with st.container(height=410, key="chat_messages"):
+            with st.container(height=520, key="chat_messages"):
                 if not st.session_state.messages:
                     st.markdown(f"""
                     <div class="chat-line">
@@ -3589,6 +3618,24 @@ with center:
                       </div>
                     </div>
                     """, unsafe_allow_html=True)
+
+                    st.markdown('<div class="quick-title">Explorez les services AgriChat :</div>', unsafe_allow_html=True)
+                    quick_cols = st.columns(5, gap="small")
+                    for i, quick_prompt in enumerate(lang["quick"]):
+                        with quick_cols[i]:
+                            with st.container(border=True):
+                                card_image = SERVICE_CARD_IMAGES[i]
+                                if card_image.exists():
+                                    st.image(str(card_image), use_container_width=True)
+                                else:
+                                    st.markdown("<div class='service-image-fallback'>🌱</div>", unsafe_allow_html=True)
+                                if st.button(
+                                    quick_prompt,
+                                    key=f"quick_{st.session_state.language}_{i}",
+                                    use_container_width=True
+                                ):
+                                    st.session_state.pending_prompt = quick_prompt
+                                    st.rerun()
 
                 for message in st.session_state.messages:
                     if message["role"] == "user":
@@ -3625,18 +3672,6 @@ with center:
                       </div>
                     </div>
                     """, unsafe_allow_html=True)
-
-            st.markdown('<div class="quick-title">Exemples de questions :</div>', unsafe_allow_html=True)
-            quick_cols = st.columns(5)
-            for i, quick_prompt in enumerate(lang["quick"]):
-                with quick_cols[i]:
-                    if st.button(
-                        quick_prompt,
-                        key=f"quick_{st.session_state.language}_{i}",
-                        use_container_width=True
-                    ):
-                        st.session_state.pending_prompt = quick_prompt
-                        st.rerun()
 
             with st.form("chat_composer", clear_on_submit=True, border=False):
                 input_col, send_col = st.columns([8, 1])
@@ -3888,4 +3923,3 @@ st.markdown("""
 AgriChat Sénégal AI • Prototype de démonstration • Les conseils techniques doivent être vérifiés auprès des services compétents.
 </div>
 """, unsafe_allow_html=True)
-
