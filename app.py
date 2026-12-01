@@ -3220,6 +3220,40 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
   .welcome-bubble{font-size:12px!important;padding:9px 11px!important;line-height:1.4!important}
 }
 
+
+/* ===== Météo nationale en temps réel : carte compacte ===== */
+.weather-live-card{
+  background:linear-gradient(125deg,#087b43 0%,#03462d 100%)!important;
+  color:#fff!important;border-radius:20px!important;padding:15px!important;
+  box-shadow:0 8px 22px #03462d24!important;border:1px solid #ffffff24!important;
+}
+.weather-live-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+.weather-live-title{font-size:14px;font-weight:900;line-height:1.25}
+.weather-live-status{font-size:9px;color:#d9f7df;background:#ffffff18;border:1px solid #ffffff30;border-radius:20px;padding:4px 7px;white-space:nowrap}
+.weather-live-main{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0 10px}
+.weather-live-temp{font-size:37px;font-weight:900;line-height:1}
+.weather-live-desc{font-size:11px;color:#e7f6e9;margin-top:5px}
+.weather-live-icon{font-size:35px;line-height:1}
+.weather-live-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.weather-live-stat{background:#ffffff16;border:1px solid #ffffff20;border-radius:10px;padding:7px 5px;text-align:center;min-width:0}
+.weather-live-stat b{display:block;font-size:12px;font-weight:850}
+.weather-live-stat span{display:block;font-size:9px;color:#d9f2df;margin-top:2px}
+.weather-live-updated{font-size:9px;color:#cce8d3;margin-top:9px}
+.weather-forecast-row{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px 1px;border-bottom:1px solid #ffffff25;font-size:10px;color:#fff}
+.weather-forecast-row:last-child{border-bottom:0}
+.weather-forecast-day{width:62px;font-weight:750}
+.weather-forecast-icon{width:24px;text-align:center;font-size:16px}
+.weather-forecast-rain{flex:1;text-align:center;color:#d8f2e1}
+.weather-forecast-temp{width:80px;text-align:right;font-weight:800}
+.weather-hourly-line{font-size:10px;line-height:1.8;color:#e8f6ec;padding:2px 0}
+div[data-testid="stSelectbox"] label{font-size:10px!important;color:#e9f7ed!important;font-weight:750!important}
+.weather-live-card + div{margin-top:0!important}
+@media(max-width:760px){
+ .weather-live-card{padding:13px!important;border-radius:16px!important}
+ .weather-live-temp{font-size:33px}
+ .weather-live-stat{padding:6px 3px}
+}
+
 </style>
 """
 st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
@@ -3922,6 +3956,272 @@ with center:
         st.write("Prototype d'assistant conversationnel agricole multilingue développé avec Streamlit, BGE-M3, Qdrant, LangGraph et un modèle de langage via API compatible OpenAI.")
         st.warning("Ce prototype n'est pas présenté comme un service officiellement agréé par le Ministère. Les recommandations doivent être vérifiées par les services techniques compétents.")
 
+
+
+# --------------------------- MÉTÉO EN DIRECT : 14 RÉGIONS DU SÉNÉGAL ---------------------------
+SENEGAL_REGIONS = {
+    "Dakar": {"lat": 14.7167, "lon": -17.4677},
+    "Diourbel": {"lat": 14.65, "lon": -16.23},
+    "Fatick": {"lat": 14.34, "lon": -16.41},
+    "Kaffrine": {"lat": 14.1059, "lon": -15.5508},
+    "Kaolack": {"lat": 14.15, "lon": -16.07},
+    "Kédougou": {"lat": 12.56, "lon": -12.18},
+    "Kolda": {"lat": 12.89, "lon": -14.95},
+    "Louga": {"lat": 15.61, "lon": -16.22},
+    "Matam": {"lat": 15.65, "lon": -13.26},
+    "Saint-Louis": {"lat": 16.03, "lon": -16.50},
+    "Sédhiou": {"lat": 12.71, "lon": -15.56},
+    "Tambacounda": {"lat": 13.77, "lon": -13.67},
+    "Thiès": {"lat": 14.79, "lon": -16.93},
+    "Ziguinchor": {"lat": 12.56, "lon": -16.27},
+}
+
+WEATHER_CODES = {
+    0: ("☀️", "Ciel dégagé"),
+    1: ("🌤️", "Principalement dégagé"),
+    2: ("⛅", "Partiellement nuageux"),
+    3: ("☁️", "Couvert"),
+    45: ("🌫️", "Brouillard"),
+    48: ("🌫️", "Brouillard givrant"),
+    51: ("🌦️", "Bruine légère"),
+    53: ("🌦️", "Bruine modérée"),
+    55: ("🌧️", "Bruine dense"),
+    56: ("🌧️", "Bruine verglaçante légère"),
+    57: ("🌧️", "Bruine verglaçante dense"),
+    61: ("🌦️", "Pluie faible"),
+    63: ("🌧️", "Pluie modérée"),
+    65: ("🌧️", "Pluie forte"),
+    66: ("🌧️", "Pluie verglaçante faible"),
+    67: ("🌧️", "Pluie verglaçante forte"),
+    71: ("🌨️", "Neige faible"),
+    73: ("🌨️", "Neige modérée"),
+    75: ("❄️", "Neige forte"),
+    77: ("🌨️", "Grains de neige"),
+    80: ("🌦️", "Averses faibles"),
+    81: ("🌧️", "Averses modérées"),
+    82: ("⛈️", "Averses violentes"),
+    85: ("🌨️", "Averses de neige faibles"),
+    86: ("❄️", "Averses de neige fortes"),
+    95: ("⛈️", "Orage"),
+    96: ("⛈️", "Orage et grêle faible"),
+    99: ("⛈️", "Orage et grêle forte"),
+}
+
+def weather_description(code):
+    try:
+        return WEATHER_CODES.get(int(code), ("🌡️", "Conditions variables"))
+    except (TypeError, ValueError):
+        return ("🌡️", "Conditions variables")
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def fetch_senegal_weather():
+    """Récupère en un seul appel les conditions et prévisions des 14 capitales régionales.
+    Le cache de 10 minutes évite de solliciter inutilement le fournisseur météo.
+    """
+    names = list(SENEGAL_REGIONS.keys())
+    latitudes = ",".join(str(SENEGAL_REGIONS[name]["lat"]) for name in names)
+    longitudes = ",".join(str(SENEGAL_REGIONS[name]["lon"]) for name in names)
+
+    params = {
+        "latitude": latitudes,
+        "longitude": longitudes,
+        "current": (
+            "temperature_2m,relative_humidity_2m,apparent_temperature,"
+            "precipitation,weather_code,wind_speed_10m"
+        ),
+        "hourly": "temperature_2m,precipitation_probability,precipitation,weather_code",
+        "daily": (
+            "weather_code,temperature_2m_max,temperature_2m_min,"
+            "precipitation_sum,precipitation_probability_max,wind_speed_10m_max"
+        ),
+        "forecast_days": 7,
+        "timezone": "Africa/Dakar",
+        "wind_speed_unit": "kmh",
+    }
+    response = requests.get(
+        "https://api.open-meteo.com/v1/forecast",
+        params=params,
+        timeout=25,
+        headers={"User-Agent": "AgriChat-Senegal-AI/2.0"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+
+    # Open-Meteo renvoie une liste JSON lorsque plusieurs coordonnées sont demandées.
+    if isinstance(payload, dict):
+        payload = [payload]
+
+    result = {}
+    for index, name in enumerate(names):
+        if index < len(payload):
+            result[name] = payload[index]
+    return result
+
+
+def render_weather_card():
+    """Fragment autonome : rafraîchit l'affichage sans relancer tout l'agent IA."""
+    import html as _html
+    from datetime import datetime as _datetime
+    from zoneinfo import ZoneInfo as _ZoneInfo
+
+    st.markdown(
+        '<div class="weather-live-head">'
+        '<div class="weather-live-title">🌦️ Météo nationale du Sénégal</div>'
+        '<div class="weather-live-status">● EN DIRECT</div></div>',
+        unsafe_allow_html=True,
+    )
+
+    region_names = list(SENEGAL_REGIONS.keys())
+    selected_region = st.selectbox(
+        "Choisir une région",
+        region_names,
+        index=region_names.index("Thiès"),
+        key="weather_selected_region",
+        label_visibility="visible",
+    )
+
+    try:
+        all_weather = fetch_senegal_weather()
+        weather = all_weather.get(selected_region)
+
+        if not weather or not weather.get("current"):
+            raise RuntimeError("Aucune donnée météo reçue pour cette région.")
+
+        current = weather["current"]
+        icon, description = weather_description(current.get("weather_code"))
+        temp = current.get("temperature_2m")
+        feels = current.get("apparent_temperature")
+        humidity = current.get("relative_humidity_2m")
+        wind = current.get("wind_speed_10m")
+        rain = current.get("precipitation")
+
+        temp_text = f"{round(temp)}°C" if temp is not None else "—"
+        feels_text = f"{round(feels)}°C" if feels is not None else "—"
+        humidity_text = f"{round(humidity)}%" if humidity is not None else "—"
+        wind_text = f"{round(wind)} km/h" if wind is not None else "—"
+        rain_text = f"{rain:.1f} mm" if isinstance(rain, (int, float)) else "—"
+
+        st.markdown(
+            f"""
+            <div class="weather-live-card"><div class="weather-live-main">
+              <div>
+                <div class="weather-live-temp">{temp_text}</div>
+                <div class="weather-live-desc">{icon} {_html.escape(description)}</div>
+                <div class="weather-live-desc">Ressenti : {feels_text}</div>
+              </div>
+              <div class="weather-live-icon">{icon}</div>
+            </div>
+            <div class="weather-live-stats">
+              <div class="weather-live-stat"><b>{humidity_text}</b><span>Humidité</span></div>
+              <div class="weather-live-stat"><b>{wind_text}</b><span>Vent</span></div>
+              <div class="weather-live-stat"><b>{rain_text}</b><span>Pluie</span></div>
+            </div></div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        now_label = _datetime.now(_ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M:%S")
+        st.markdown(
+            f'<div class="weather-live-updated">📍 {_html.escape(selected_region)}, Sénégal'
+            f' · Actualisation écran : {now_label}</div>',
+            unsafe_allow_html=True,
+        )
+
+        hourly = weather.get("hourly", {})
+        hourly_times = hourly.get("time", [])
+        hourly_temps = hourly.get("temperature_2m", [])
+        hourly_probs = hourly.get("precipitation_probability", [])
+        hourly_codes = hourly.get("weather_code", [])
+        current_time = str(current.get("time", ""))[:13]
+        next_indices = [
+            i for i, t in enumerate(hourly_times)
+            if str(t)[:13] >= current_time
+        ][:6]
+
+        with st.expander("🕒 Prévisions des prochaines heures"):
+            if next_indices:
+                lines = []
+                for i in next_indices:
+                    hour = str(hourly_times[i])[-5:]
+                    t = hourly_temps[i] if i < len(hourly_temps) else None
+                    p = hourly_probs[i] if i < len(hourly_probs) else None
+                    h_icon, _ = weather_description(
+                        hourly_codes[i] if i < len(hourly_codes) else None
+                    )
+                    t_label = f"{round(t)}°C" if t is not None else "—"
+                    p_label = f"{round(p)}% pluie" if p is not None else "—"
+                    lines.append(f"{hour} · {h_icon} · {t_label} · {p_label}")
+                st.markdown(
+                    '<div class="weather-hourly-line">' + "<br>".join(lines) + "</div>",
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.caption("Prévisions horaires momentanément indisponibles.")
+
+        daily = weather.get("daily", {})
+        days = daily.get("time", [])
+        with st.expander("📅 Prévisions sur 7 jours", expanded=False):
+            if days:
+                for i, day in enumerate(days):
+                    day_icon, day_desc = weather_description(
+                        daily.get("weather_code", [None] * len(days))[i]
+                    )
+                    tmin = daily.get("temperature_2m_min", [None] * len(days))[i]
+                    tmax = daily.get("temperature_2m_max", [None] * len(days))[i]
+                    rain_prob = daily.get("precipitation_probability_max", [None] * len(days))[i]
+                    rain_sum = daily.get("precipitation_sum", [None] * len(days))[i]
+                    day_label = "Aujourd'hui" if i == 0 else _datetime.fromisoformat(day).strftime("%a %d/%m")
+                    min_label = f"{round(tmin)}°" if tmin is not None else "—"
+                    max_label = f"{round(tmax)}°" if tmax is not None else "—"
+                    prob_label = f"{round(rain_prob)}%" if rain_prob is not None else "—"
+                    rain_mm = f"{rain_sum:.1f} mm" if isinstance(rain_sum, (int, float)) else "—"
+                    st.markdown(
+                        f'<div class="weather-forecast-row">'
+                        f'<span class="weather-forecast-day">{day_label}</span>'
+                        f'<span class="weather-forecast-icon">{day_icon}</span>'
+                        f'<span class="weather-forecast-rain">{prob_label} · {rain_mm}</span>'
+                        f'<span class="weather-forecast-temp">{min_label} / {max_label}</span>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+                    st.caption(day_desc)
+            else:
+                st.caption("Prévisions à 7 jours momentanément indisponibles.")
+
+        # Vue nationale : températures courantes pour les 14 régions, chargées par le même appel.
+        with st.expander("🇸🇳 Voir les 14 régions"):
+            cols = st.columns(2)
+            for i, region_name in enumerate(region_names):
+                region_data = all_weather.get(region_name, {})
+                region_current = region_data.get("current", {})
+                region_temp = region_current.get("temperature_2m")
+                region_code = region_current.get("weather_code")
+                region_icon, _ = weather_description(region_code)
+                label_temp = f"{round(region_temp)}°C" if region_temp is not None else "—"
+                with cols[i % 2]:
+                    st.markdown(
+                        f'<div style="font-size:10px;padding:4px 0;color:#eaf8ed">'
+                        f'{region_icon} <b>{_html.escape(region_name)}</b> · {label_temp}</div>',
+                        unsafe_allow_html=True,
+                    )
+
+    except Exception as exc:
+        st.warning(
+            "Les données météo sont momentanément indisponibles. "
+            "Vérifiez la connexion Internet puis réessayez."
+        )
+        st.caption(f"Détail technique : {type(exc).__name__}: {exc}")
+
+
+# Utilise un fragment Streamlit pour rafraîchir la carte toutes les 3 secondes
+# sans réexécuter les connexions Qdrant, BGE-M3 et l'agent conversationnel.
+if hasattr(st, "fragment"):
+    weather_card_fragment = st.fragment(run_every="3s")(render_weather_card)
+else:
+    weather_card_fragment = render_weather_card
+
+
 with right:
     st.markdown('<div class="right-stack">', unsafe_allow_html=True)
     st.markdown('<div class="right-card">', unsafe_allow_html=True)
@@ -3948,14 +4248,9 @@ with right:
 
     st.markdown('</div>', unsafe_allow_html=True)
 
+    weather_card_fragment()
+
     st.markdown("""
-    <div class="weather">
-      <div class="weather-title">📍 Thiès, Sénégal</div>
-      <div class="weather-flex">
-        <div><div style="font-size:26px">🌤️ <span class="temp">28°C</span></div><small>Exemple illustratif</small></div>
-        <div class="weather-details">💧 Humidité : —<br>💨 Vent : —<br>🌧️ Pluie : —</div>
-      </div>
-    </div>
     <div class="right-card">
       <div class="card-title">🌿 Services clés</div>
       <div class="services">
@@ -3971,7 +4266,7 @@ with right:
       <strong>Un accompagnement numérique au service des agriculteurs sénégalais 🌱</strong>
       <small>Des informations accessibles en français, wolof et anglais.</small>
     </div>
-    <div class="footer-note">Prototype de démonstration • Données météo non connectées</div>
+    <div class="footer-note">Météo Open-Meteo • Prévisions indicatives</div>
     """, unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
