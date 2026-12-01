@@ -1,0 +1,23 @@
+AGRICHAT SENEGAL AI — VERSION AVEC CARTES PHOTO
+
+Contenu du pack :
+- app_agrichat_professionnel.py : application Streamlit mise à jour
+- profile_dieng.webp : portrait utilisé pour l'avatar
+- assets/service_cards/ : cinq visuels photo-réalistes pour les cartes centrales
+
+Installation :
+1. Décompressez tout le dossier en conservant la structure des sous-dossiers.
+2. Placez vos ressources existantes (agrichat_hero_banner.png et fondse.webp si utilisées)
+   dans le même dossier que app_agrichat_professionnel.py.
+3. Conservez le dossier assets/service_cards : les cinq images des cartes y sont lues.
+4. Conservez vos Secrets Streamlit (Qdrant, BGE-M3 et LLM).
+5. Lancez : streamlit run app_agrichat_professionnel.py
+
+Les cinq cartes de démarrage rapide affichent maintenant des visuels photo-réalistes :
+conseils cultures, élevage, maladies des cultures, météo agricole et programmes/subventions.
+Ces visuels sont des illustrations générées pour l'interface, et non des photographies
+journalistiques documentant un événement ou une exploitation précise.
+
+La météo reste illustrative tant qu'une API météo temps réel n'est pas connectée.
+La syntaxe Python a été vérifiée avec py_compile ; testez les connexions cloud dans votre
+propre environnement avant toute présentation ou mise en production.
