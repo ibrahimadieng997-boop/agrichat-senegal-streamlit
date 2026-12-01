@@ -3179,6 +3179,31 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 """
 st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
 
+# --------------------------- MENU HAMBURGER RESPONSIVE ---------------------------
+st.markdown(r"""
+<style>
+/* Le bouton hamburger est réservé aux écrans tactiles et aux petites fenêtres. */
+.st-key-mobile_menu_toggle{display:none!important;margin:0 0 10px 0!important;width:max-content!important}
+.st-key-mobile_menu_toggle [data-testid="stButton"]{width:auto!important}
+.st-key-mobile_menu_toggle button{
+  width:48px!important;min-width:48px!important;height:44px!important;min-height:44px!important;
+  padding:0!important;border:0!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#159447,#05652f)!important;color:#fff!important;
+  font-size:25px!important;font-weight:800!important;line-height:1!important;
+  box-shadow:0 5px 14px #064b2938!important;
+}
+.st-key-mobile_menu_toggle button:hover{
+  background:linear-gradient(145deg,#20ad52,#08753a)!important;
+  transform:translateY(-1px)!important;
+}
+.st-key-mobile_menu_toggle button:focus{outline:3px solid #a7e6b8!important;outline-offset:2px!important}
+@media(max-width:900px){
+  .st-key-mobile_menu_toggle{display:block!important}
+  .st-key-left_sidebar{width:100%!important;max-width:100%!important;margin-bottom:10px!important}
+}
+</style>
+""", unsafe_allow_html=True)
+
 # --------------------------- SERVICES / AGENT ---------------------------
 
 def save_callback_request(name, phone, reason):
@@ -3478,6 +3503,8 @@ if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
 if "processed_user_count" not in st.session_state:
     st.session_state.processed_user_count = 0
+if "mobile_menu_open" not in st.session_state:
+    st.session_state.mobile_menu_open = False
 
 services = initialize_agent()
 ONLINE = (
@@ -3529,6 +3556,15 @@ st.markdown(
 )
 
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
+# Sur ordinateur, le menu reste toujours visible. Sur mobile/tablette, il est
+# fermé par défaut et s'ouvre/ se ferme avec le bouton hamburger.
+if st.button("✕" if st.session_state.mobile_menu_open else "☰", key="mobile_menu_toggle", help="Ouvrir ou fermer le menu de navigation"):
+    st.session_state.mobile_menu_open = not st.session_state.mobile_menu_open
+    st.rerun()
+
+if not st.session_state.mobile_menu_open:
+    st.markdown("""<style>@media(max-width:900px){.st-key-left_sidebar{display:none!important;}}</style>""", unsafe_allow_html=True)
+
 left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
 
 PAGES = [
@@ -3560,6 +3596,7 @@ with left:
                 type="primary" if active else "secondary"
             ):
                 st.session_state.active_page = label
+                st.session_state.mobile_menu_open = False
                 st.rerun()
 
         st.markdown("""
