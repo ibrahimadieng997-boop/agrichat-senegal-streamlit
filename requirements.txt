@@ -1,34 +1,12 @@
-#streamlit
-#requests
-#qdrant-client
-#langchain>=1.0,<2.0
-#langchain-core>=1.0,<2.0
-#langchain-qdrant
-#langchain-openai
-#langgraph>=1.0,<2.0
-# gu
-#streamlit>=1.40
-#requests
-#langchain
-#langchain-core
-#langchain-openai
-#langchain-qdrant
-#langgraph
-#qdrant-client
-#fpdf2
-# Lo
-
 streamlit==1.67.0
-requests==2.34.2
-
+requests
 langchain==1.5.2
 langchain-core==1.8.5
 langchain-openai==1.8.5
 langchain-qdrant==1.2.0
 langgraph==1.2.25
-
 qdrant-client==1.20.0
-
 fpdf2==2.9.0
+
 
 
