@@ -2838,6 +2838,7 @@ TOP_K = RAG_TOP_K
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PROFILE_IMAGE = Path(APP_DIR) / "profile_dieng.webp"
+ROBOT_DATA_URI = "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"
 PROFILE_DATA_URI = ""
 if PROFILE_IMAGE.exists():
     _profile_mime = "image/webp"
@@ -3182,11 +3183,15 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
   width:100%!important;margin:2px 0 17px!important;
 }
 .welcome-avatar{
-  width:62px!important;height:62px!important;flex:0 0 62px!important;
+  width:78px!important;height:78px!important;flex:0 0 78px!important;
   display:flex!important;align-items:center!important;justify-content:center!important;
-  border-radius:50%!important;background:radial-gradient(circle at 35% 25%,#ffffff 0,#eaf8ee 58%,#ccebd4 100%)!important;
-  border:2px solid #cce8d3!important;box-shadow:0 5px 15px #0c71301c!important;
-  font-size:35px!important;line-height:1!important;
+  border-radius:50%!important;background:transparent!important;
+  border:0!important;box-shadow:none!important;overflow:visible!important;
+}
+.welcome-avatar img{
+  display:block!important;width:78px!important;height:78px!important;
+  max-width:none!important;object-fit:contain!important;border-radius:50%!important;
+  filter:drop-shadow(0 4px 7px #0c71301c)!important;
 }
 .welcome-content{min-width:0!important;flex:1 1 auto!important}
 .welcome-title{
@@ -3210,7 +3215,7 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 }
 @media(max-width:760px){
   .welcome-row{gap:9px!important;margin:1px 0 14px!important}
-  .welcome-avatar{width:49px!important;height:49px!important;flex-basis:49px!important;font-size:29px!important}
+  .welcome-avatar{width:64px!important;height:64px!important;flex-basis:64px!important}.welcome-avatar img{width:64px!important;height:64px!important}
   .welcome-title{font-size:13px!important;margin-bottom:6px!important}
   .welcome-bubble{font-size:12px!important;padding:9px 11px!important;line-height:1.4!important}
 }
@@ -3682,7 +3687,7 @@ with center:
                 if not st.session_state.messages:
                     st.markdown(f"""
                     <div class="welcome-row">
-                      <div class="welcome-avatar" aria-label="Assistant robot">🤖</div>
+                      <div class="welcome-avatar" aria-label="Assistant robot"><img src="data:image/webp;base64,{ROBOT_DATA_URI}" alt="Robot AgriChat Sénégal AI"></div>
                       <div class="welcome-content">
                         <div class="welcome-title">
                           AgriChat Sénégal AI
