@@ -4373,6 +4373,19 @@ CREST_URI = b64_uri(ASSETS / "crest.png", "image/png")
 CARD_FILES = ["conseils_cultures", "elevage", "maladies_cultures",
               "meteo_agricole", "programmes_subventions"]
 
+def find_card_image(i):
+    """Cherche l'image par nom (toute extension), sinon par ordre alphabétique."""
+    exts = (".webp", ".png", ".jpg", ".jpeg", ".avif")
+    if not CARDS_DIR.exists():
+        return None
+    for ext in exts:
+        for p in CARDS_DIR.iterdir():
+            if p.name.lower() == f"{CARD_FILES[i]}{ext}":
+                return p
+    files = sorted(p for p in CARDS_DIR.iterdir() if p.suffix.lower() in exts)
+    return files[i] if i < len(files) else None
+
+
 LANGS = {
     "Français": {
         "placeholder": "Écrivez votre question ici... (ex. : culture, élevage, maladie, subvention...)",
@@ -4836,6 +4849,47 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
+st.session_state.setdefault("menu_open", False)
+
+st.markdown("""
+<style>
+/* ===== Bouton ☰ flottant : toujours visible sur téléphone et tablette ===== */
+.st-key-mobile_menu_toggle{position:fixed!important;top:12px;left:12px;z-index:999999!important;
+ width:auto!important;margin:0!important}
+.st-key-mobile_menu_toggle button{
+ width:60px!important;min-width:60px!important;height:56px!important;min-height:56px!important;
+ padding:0!important;border:3px solid #fff!important;border-radius:16px!important;
+ background:linear-gradient(145deg,#2fc45f,#087a37)!important;color:#fff!important;
+ box-shadow:0 6px 18px #00000055!important}
+.st-key-mobile_menu_toggle button p{font-size:32px!important;line-height:1!important;margin:0!important;color:#fff!important;font-weight:900!important}
+.st-key-mobile_menu_toggle button:hover,.st-key-mobile_menu_toggle button:active{
+ background:linear-gradient(145deg,#3ad46b,#0a8f40)!important;color:#fff!important}
+
+/* Ordinateur : bouton caché, menu vert toujours affiché */
+@media(min-width:1025px){.st-key-mobile_menu_toggle{display:none!important}}
+
+/* Téléphone et tablette : le menu occupe toute la largeur */
+@media(max-width:1024px){
+ .gov-banner{padding-left:84px!important}
+ .st-key-left_sidebar{min-height:0!important;height:auto!important;border-radius:14px!important;margin-bottom:10px!important}
+ [data-testid="stHorizontalBlock"]:has(.st-key-left_sidebar){flex-wrap:wrap!important}
+ [data-testid="stHorizontalBlock"]:has(.st-key-left_sidebar)>[data-testid="stColumn"],
+ [data-testid="stHorizontalBlock"]:has(.st-key-left_sidebar)>[data-testid="column"]{
+   min-width:100%!important;flex:1 1 100%!important}
+}
+</style>
+""", unsafe_allow_html=True)
+
+if st.button("✕" if st.session_state.menu_open else "☰", key="mobile_menu_toggle",
+             help="Ouvrir ou fermer le menu"):
+    st.session_state.menu_open = not st.session_state.menu_open
+    st.rerun()
+
+# Menu caché sur téléphone/tablette tant que le bouton n'a pas été touché.
+if not st.session_state.menu_open:
+    st.markdown("<style>@media(max-width:1024px){.st-key-left_sidebar{display:none!important}}</style>",
+                unsafe_allow_html=True)
+
 left, main = st.columns([0.9, 3.6], gap="small")
 
 # =========================== COLONNE GAUCHE ===========================
@@ -4853,6 +4907,7 @@ with left:
             if st.button(f"{icon}  {label}", key=f"nav_{label}", use_container_width=True,
                          type="primary" if st.session_state.active_page == label else "secondary"):
                 st.session_state.active_page = label
+                st.session_state.menu_open = False
                 st.rerun()
 
         with st.container(key="lang_switch"):
@@ -4910,8 +4965,8 @@ with main:
                     for i, (label, prompt_text) in enumerate(lang["cards"]):
                         with qcols[i]:
                             with st.container(border=True):
-                                img = CARDS_DIR / f"{CARD_FILES[i]}.webp"
-                                if img.exists():
+                                img = find_card_image(i)
+                                if img:
                                     st.image(str(img), use_container_width=True)
                                 if st.button(label, key=f"card_{st.session_state.language}_{i}", use_container_width=True):
                                     st.session_state.pending_prompt = prompt_text
