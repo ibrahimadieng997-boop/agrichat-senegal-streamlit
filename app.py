@@ -1787,6 +1787,995 @@
 # </div>
 # """, unsafe_allow_html=True)
 # fin
+# debut
+# import os
+# import json
+# import uuid
+# import html
+# import base64
+# from pathlib import Path
+# from datetime import datetime
+# from zoneinfo import ZoneInfo
+
+# import requests
+# import streamlit as st
+# from langchain_core.embeddings import Embeddings
+
+# # --------------------------- STREAMLIT CLOUD SECRETS ---------------------------
+# SECRETS_ERROR = None
+# SECRET_NAMES = [
+#     "QDRANT_URL",
+#     "QDRANT_API_KEY",
+#     "QDRANT_COLLECTION",
+#     "EMBED_API_KEY",
+#     "EMBED_BASE_URL",
+#     "EMBED_MODEL",
+#     "LLM_API_KEY",
+#     "LLM_BASE_URL",
+#     "LLM_MODEL",
+#     "RAG_TOP_K",
+# ]
+# for secret_name in SECRET_NAMES:
+#     try:
+#         if secret_name in st.secrets:
+#             os.environ[secret_name] = (
+#                 str(st.secrets[secret_name]).strip().strip('"').strip("'")
+#             )
+#     except Exception as exc:
+#         # Secrets absents ou TOML invalide : on garde l'erreur pour le diagnostic.
+#         SECRETS_ERROR = f"{type(exc).__name__}: {exc}"
+
+
+# st.set_page_config(
+#     page_title="AgriChat Sénégal AI",
+#     page_icon="🌱",
+#     layout="wide",
+#     initial_sidebar_state="collapsed",
+# )
+
+# # --------------------------- CONFIGURATION UNIQUE ---------------------------
+
+# EMBED_API_KEY = os.getenv("EMBED_API_KEY", "").strip()
+# EMBED_BASE_URL = os.getenv("EMBED_BASE_URL", "https://api.siliconflow.com/v1").rstrip("/")
+# EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-m3")
+# LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
+# LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
+# MODEL_CHAT = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
+
+# QDRANT_URL = os.getenv("QDRANT_URL", "").strip()
+# QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "").strip()
+# COLLECTION = os.getenv("QDRANT_COLLECTION", "Agrichat")
+# RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
+# TOP_K = RAG_TOP_K
+
+# APP_DIR = os.path.dirname(os.path.abspath(__file__))
+# REQUESTS_FILE = os.path.join(APP_DIR, "demandes_conseillers_agricoles.jsonl")
+
+# LANGS = {
+#     "Français": {
+#         "flag": "🇫🇷", "placeholder": "Écrivez votre question ici...",
+#         "intro": "Posez vos questions sur les cultures, l’élevage, les intrants, les maladies et les programmes agricoles.",
+#         "welcome": "Bonjour ! Je suis Dieng Ibrahima, votre assistant agricole. Comment puis-je vous aider ?",
+#         "quick": ["Conseil culture", "Santé animale", "Maladies des cultures", "Calendrier agricole", "Aides & subventions"],
+#         "instruction": "Réponds en français clair, simple et professionnel."
+#     },
+#     "Wolof": {
+#         "flag": "🇸🇳", "placeholder": "Bindal sa laaj fii...",
+#         "intro": "Laaj ci mbay, bey, mala, garab yi ak ndimbal yi ci wàllu agirikiltir.",
+#         "welcome": "Asalaam maalekum ! Man maa ngi fi ngir dimbali leen ci mbay mi. Lan nga bëgg xam ?",
+#         "quick": ["Ndimbal ci mbay", "Wér-gu-yaramu mala", "Jàngoro yi", "Jamono ji", "Ndimbal yi"],
+#         "instruction": "Tontu ci wolof bu leer te yomb. Si tu ne peux pas garantir une réponse fiable en wolof, précise-le et réponds en français."
+#     },
+#     "English": {
+#         "flag": "🇬🇧", "placeholder": "Type your question here...",
+#         "intro": "Ask about crops, livestock, farm inputs, diseases and agricultural support programmes.",
+#         "welcome": "Hello! I am Dieng Ibrahima, your agricultural assistant. How can I help you?",
+#         "quick": ["Crop advice", "Animal health", "Crop diseases", "Crop calendar", "Grants & support"],
+#         "instruction": "Answer in clear, simple and professional English."
+#     },
+# }
+
+# # --------------------------- STYLE ---------------------------
+# CHAT_BG_PATH = Path(__file__).resolve().parent / "fondse.webp"
+# CHAT_BG_B64 = base64.b64encode(CHAT_BG_PATH.read_bytes()).decode("ascii") if CHAT_BG_PATH.exists() else ""
+# STYLE = r"""
+# <style>
+# @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+# :root{--g950:#03351f;--g900:#064526;--g800:#075b31;--g700:#087b3c;--g600:#0c9845;--g500:#27b84e;--pale:#e9f7e7;}
+# html,body,[class*="css"]{font-family:Inter,sans-serif}
+# .stApp{background:linear-gradient(135deg,#eaf5e7 0%,#f8fcf6 52%,#e2f1dc 100%);color:#14351f}
+# .block-container{max-width:1700px;padding: .8rem 1rem 2rem!important}
+# .hero-banner{width:100%;margin:0 0 14px;border-radius:24px;overflow:hidden;
+#   border:1px solid #cfe6c8;box-shadow:0 12px 30px #124b2924;background:#e9f7e7}
+# .hero-banner img{display:block;width:100%;height:auto;max-height:440px;object-fit:cover}
+# .hero-fallback{min-height:190px;border-radius:22px;padding:35px;
+#   background:linear-gradient(110deg,#064526,#20a64a);color:#fff}
+# .hero-fallback-title{font-size:clamp(30px,4vw,58px);font-weight:900}
+# .hero-fallback-sub{font-size:18px;font-weight:700;margin-top:12px}
+# .chat-heading{display:flex;align-items:center;gap:12px;margin:4px 0 14px;
+#   padding:12px 15px;border-radius:15px;background:#e9f7e7;border:1px solid #cfe6c8;color:#064b29}
+# .chat-heading>span{font-size:26px}.chat-heading strong{display:block;font-size:17px;font-weight:900}
+# .chat-heading small{display:block;font-size:11px;color:#49634e;margin-top:3px}
+
+# #MainMenu,footer,[data-testid="stToolbar"]{visibility:hidden}
+# header[data-testid="stHeader"]{background:transparent}
+# .top-banner{
+#  display:flex;align-items:center;gap:13px;min-height:112px;height:112px;padding:10px 18px;
+#  border-radius:18px;color:#fff;position:relative;isolation:isolate;overflow:hidden;
+#  background-color:#034326;background-position:center 48%;background-size:cover;
+#  box-shadow:0 8px 22px #124b2938;border:1px solid #ffffff30
+# }
+# .top-banner:before{
+#  content:"";position:absolute;inset:0;z-index:-1;
+#  background:linear-gradient(90deg,rgba(0,48,27,.98) 0%,rgba(0,65,34,.94) 35%,
+#  rgba(0,70,35,.72) 54%,rgba(0,35,19,.10) 100%)
+# }
+# .header-flag{width:58px;height:42px;object-fit:cover;flex:0 0 auto;border:1px solid #ffffff70;box-shadow:0 2px 8px #001b1066}
+# .header-republic{min-width:210px}
+# .header-crest{width:62px;height:76px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(0 2px 4px #001b1055)}
+# .header-divider{height:64px;border-left:1px solid #ffffff85;flex:0 0 1px}
+# .header-ministry{min-width:250px;max-width:390px}
+# .top-title{font-size:clamp(12px,1.35vw,19px);font-weight:850;line-height:1.25;text-shadow:0 2px 5px #001b10}
+# .top-sub{font-size:10px;opacity:.96;text-shadow:0 2px 4px #001b10}
+# .top-deco{margin-left:auto;font-size:28px;white-space:nowrap;filter:drop-shadow(0 2px 4px #00210f)}
+
+# .layout{display:grid;grid-template-columns:270px minmax(450px,1fr) 355px;gap:14px;margin-top:14px}
+
+# /* SIDEBAR : fond appliqué au vrai conteneur Streamlit */
+# .st-key-left_sidebar{
+#   background:
+#     radial-gradient(ellipse at 20% 0%,#0b7540 0%,transparent 42%),
+#     linear-gradient(180deg,#003d23 0%,#00502b 58%,#00351f 100%) !important;
+#   color:#fff !important;
+#   border-radius:20px !important;
+#   padding:18px 13px 0 !important;
+#   min-height:calc(100vh - 118px);
+#   height:100%;
+#   overflow:hidden;
+#   box-shadow:0 12px 28px #063b2028;
+# }
+# .st-key-left_sidebar [data-testid="stVerticalBlock"]{gap: .35rem !important}
+# .st-key-left_sidebar .brand{display:flex;align-items:center;gap:10px;margin:0 3px 0}
+# .st-key-left_sidebar .brand-icon{height:58px;width:58px;flex:0 0 58px;border:2px solid #e5d77b;border-radius:50%;display:grid;place-items:center;font-size:31px;background:#064b2d;box-shadow:0 0 0 4px #ffffff0b}
+# .st-key-left_sidebar .brand-name{font-size:23px;font-weight:900;line-height:1.05;letter-spacing:-.7px;color:#fff}
+# .st-key-left_sidebar .version{font-size:10px;background:#a6e54e;color:#17451e;border-radius:9px;padding:3px 5px;white-space:nowrap}
+# .st-key-left_sidebar .brand-desc{font-size:12px;line-height:1.45;margin:12px 7px 15px;text-align:center;color:#f0f8ee}
+# .st-key-left_sidebar [data-testid="stButton"]{margin:0!important}
+# .st-key-left_sidebar [data-testid="stButton"]>button{
+#   width:100%!important;min-height:42px!important;height:auto!important;
+#   padding:8px 10px!important;border:1px solid transparent!important;
+#   border-radius:10px!important;background:transparent!important;
+#   color:#fff!important;text-align:left!important;justify-content:flex-start!important;
+#   font-size:13px!important;font-weight:650!important;box-shadow:none!important;
+#   white-space:normal!important;line-height:1.25!important;
+# }
+# .st-key-left_sidebar [data-testid="stButton"]>button:hover{
+#   background:#ffffff18!important;border-color:#ffffff30!important;
+#   color:#fff!important;transform:translateX(2px)
+# }
+# .st-key-left_sidebar [data-testid="stButton"]>button[kind="primary"]{
+#   background:linear-gradient(90deg,#43c91d,#19a63c)!important;
+#   border-color:#62df36!important;box-shadow:0 4px 13px #001f1255!important;color:#fff!important
+# }
+# .st-key-left_sidebar .left-foot{margin-top:15px;position:relative;height:205px;min-height:205px;overflow:hidden;border-radius:13px 13px 18px 18px}
+# .st-key-left_sidebar .left-foot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+# .st-key-left_sidebar .left-foot-caption{position:absolute;left:8px;right:8px;bottom:9px;text-align:center;color:#fff;font-size:10px;font-weight:700;text-shadow:0 1px 4px #00351f}
+# .chat-panel{background:#ffffffd9;border:1px solid #d6e8d1;border-radius:20px;padding:14px 16px;box-shadow:0 7px 22px #1b532714}
+# .hero{display:flex;gap:15px;align-items:center;margin:0 0 15px}
+# .robot{font-size:66px;filter:drop-shadow(0 5px 5px #86b984)}
+# .hero h1{font-size:clamp(26px,2.8vw,40px);font-weight:900;color:#064b29;line-height:1.08;margin:0}
+# .hero-pill{display:inline-block;background:linear-gradient(90deg,#0b8c3e,#20b54a);color:white;padding:7px 17px;border-radius:24px;font-size:13px;font-weight:800;margin:8px 0}
+# .hero p{font-size:12px;line-height:1.5;margin:0;color:#273d2c}
+# .st-key-chat_shell{background:rgba(255,255,255,.76);border:1px solid #d5e8cf;border-radius:22px;padding:12px 13px 12px;box-shadow:0 8px 24px #174c2014;backdrop-filter:blur(8px)}
+# /* La bande de discussion reste fixe : seul son contenu défile. */
+# .st-key-chat_messages{height:410px;max-height:410px;min-height:410px;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8bc58a transparent;background-image:linear-gradient(rgba(247,253,245,.70),rgba(247,253,245,.70)),url("data:image/webp;base64,__CHAT_BG__");background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid rgba(206,229,197,.95);border-radius:17px;padding:12px 14px;margin-bottom:10px;}
+# .st-key-chat_messages [data-testid="stVerticalBlock"]{gap:.22rem!important}
+# .st-key-chat_messages [data-testid="stElementContainer"],.st-key-chat_messages [data-testid="stMarkdown"]{margin:0!important;padding:0!important}
+# .st-key-chat_messages p{margin:0!important}
+# .chat-line{display:flex;gap:9px;margin:6px 0;align-items:flex-end;width:100%}
+# .chat-line.user{justify-content:flex-end}
+# .avatar{height:36px;width:36px;flex:0 0 36px;border-radius:50%;background:#e3f5dc;border:2px solid #b4d9a9;display:grid;place-items:center;font-size:21px;box-shadow:0 2px 7px #174c2020}
+# .bubble{max-width:min(84%,680px);padding:10px 13px;border-radius:15px;line-height:1.45;font-size:13px;box-shadow:0 3px 10px #1e542014;white-space:pre-wrap;overflow-wrap:anywhere;backdrop-filter:blur(5px)}
+# .bubble.user{background:rgba(205,244,198,.91);border:1px solid rgba(169,224,158,.95);border-radius:15px 15px 4px 15px}
+# .bubble.bot{background:rgba(255,255,255,.91);border:1px solid rgba(218,235,213,.95);border-radius:5px 15px 15px 15px}
+# .bot-name{font-weight:900;color:#07572c;margin-bottom:4px}
+# .timestamp{font-size:10px;color:#728273;text-align:right;margin-top:4px}
+# .typing-bubble{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);border:1px solid #dce9d9;border-radius:5px 15px 15px 15px;padding:12px 15px;box-shadow:0 2px 8px #1e54200d;min-width:58px}
+# .typing-bubble i{display:block;width:8px;height:8px;border-radius:50%;background:#159b43;animation:bounce 1.05s infinite}
+# .typing-bubble i:nth-child(2){animation-delay:.16s}.typing-bubble i:nth-child(3){animation-delay:.32s}
+# @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-6px);opacity:1}}
+# .quick-title{font-weight:800;color:#064a27;font-size:12px;margin:9px 0 6px}
+# .st-key-chat_shell [data-testid="stForm"]{margin-top:4px!important}
+# .st-key-chat_shell [data-testid="stFormSubmitButton"] button{min-width:46px!important}
+# .st-key-chat_shell div[data-testid="stTextInput"] input{border-radius:24px!important;background:#fff!important;border:1px solid #d5e7cf!important;min-height:43px}
+# .st-key-chat_shell [data-testid="stFormSubmitButton"] button{border-radius:22px!important;background:linear-gradient(90deg,#0b8b3c,#22b34a)!important;color:#fff!important;border:0!important;min-height:43px;font-size:18px;font-weight:900}
+# .st-key-chat_shell [data-testid="stForm"]{border:0!important;padding:0!important}
+# .st-key-chat_shell [data-testid="stHorizontalBlock"]{align-items:center}
+# .stButton>button{border-radius:18px!important;border:1px solid #b8dcb0!important;background:#f8fff5!important;color:#15582b!important;font-weight:700!important}
+# .stButton>button:hover{border-color:#149441!important;transform:translateY(-1px)}
+# div[data-testid="stTextInput"] input{border-radius:24px!important}
+# div[data-testid="stChatInput"]{border-radius:25px!important}
+# .right-stack{display:flex;flex-direction:column;gap:13px}
+# .right-card{background:#ffffffdf;border:1px solid #d6e8d1;border-radius:18px;padding:14px;box-shadow:0 5px 15px #14502312}
+# .lang-title{text-align:center;color:#064b28;font-weight:900;margin-bottom:8px}
+# .st-key-language_switch [data-testid="stHorizontalBlock"]{gap:7px!important}
+# .st-key-language_switch [data-testid="stButton"]{width:100%;min-width:0}
+# .st-key-language_switch [data-testid="stButton"]>button{
+#   width:100%!important;min-width:0!important;min-height:39px!important;height:auto!important;
+#   padding:7px 5px!important;border-radius:22px!important;
+#   border:1px solid #d5ded2!important;background:#fff!important;color:#243328!important;
+#   font-size:clamp(10px,1vw,13px)!important;font-weight:750!important;
+#   white-space:nowrap!important;box-shadow:0 2px 5px #183c2014!important;
+# }
+# .st-key-language_switch [data-testid="stButton"]>button[kind="primary"]{
+#   background:linear-gradient(100deg,#36c51d,#087b32)!important;
+#   border:1px solid #36b52a!important;color:#fff!important;
+#   box-shadow:0 3px 9px #087b3230!important;
+# }
+# .st-key-language_switch [data-testid="stButton"]>button:hover{
+#   border-color:#159542!important;transform:translateY(-1px)
+# }
+# @media(max-width:760px){
+#  .st-key-language_switch [data-testid="stHorizontalBlock"]{gap:5px!important}
+#  .st-key-language_switch [data-testid="stButton"]>button{
+#    min-height:36px!important;padding:6px 3px!important;font-size:10px!important;
+#  }
+# }
+
+# .weather{background:linear-gradient(115deg,#08723c,#064c2c);color:white;border-radius:17px;padding:14px}
+# .weather-title{font-weight:800;font-size:13px}.weather-flex{display:flex;justify-content:space-between;align-items:center;margin-top:7px;gap:8px}
+# .temp{font-size:33px;font-weight:900}.weather-details{font-size:11px;line-height:1.9}
+# .card-title{background:linear-gradient(90deg,#087b36,#29ae40);color:white;padding:9px 11px;border-radius:11px;font-weight:900;margin-bottom:9px}
+# .services{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+# .service{background:#f7fff4;border:1px solid #d3e8ce;border-radius:11px;text-align:center;padding:10px 3px;min-height:76px;font-size:10px;font-weight:800;color:#173d20}
+# .service b{display:block;font-size:23px;margin-bottom:3px}
+# .farmer{min-height:145px;border-radius:17px;padding:16px;color:white;background:linear-gradient(120deg,#064b2b,#328c3b);display:flex;flex-direction:column;justify-content:center}
+# .farmer strong{font-size:18px;line-height:1.35;color:#ffeb5a}.farmer small{font-size:11px;line-height:1.5;margin-top:7px}
+# .footer-note{text-align:center;color:#627c66;font-size:10px;margin-top:7px}
+# @media(max-width:1150px){.layout{grid-template-columns:220px minmax(0,1fr)}.right-stack{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+# @media(max-width:760px){
+#  .block-container{padding:.35rem .35rem 1rem!important}
+#  .top-banner{min-height:62px;padding:8px 9px;gap:7px;border-radius:12px}
+#  .top-banner{min-height:78px;height:auto;padding:7px 8px;gap:6px;background-position:center}.header-flag{width:34px;height:25px}.header-republic{min-width:0}.header-crest{width:36px;height:45px}.header-divider{height:38px}.header-ministry{min-width:0;max-width:none;flex:1}.top-title{font-size:9px}.top-sub{font-size:7px}.top-deco{display:none}
+#  .st-key-left_sidebar{min-height:0!important;height:auto!important;padding:12px 10px 10px!important;border-radius:14px!important}
+#  .st-key-left_sidebar .brand-icon{height:43px;width:43px;flex-basis:43px;font-size:24px}
+#  .st-key-left_sidebar .brand-name{font-size:19px}
+#  .st-key-left_sidebar .brand-desc{font-size:10px;margin:8px 5px 9px}
+#  .st-key-left_sidebar [data-testid="stButton"]>button{min-height:39px!important;font-size:12px!important;padding:7px 9px!important}
+#  .st-key-left_sidebar .left-foot{height:135px;min-height:135px;margin-top:10px}
+#  .chat-panel{min-height:620px;padding:12px 9px;border-radius:14px}
+#  .hero-banner{border-radius:13px;margin-bottom:9px}.chat-heading{padding:9px 10px}
+#  .chat-area{padding:8px;min-height:320px;max-height:none}
+#  .avatar{height:31px;width:31px;flex-basis:31px;font-size:18px}
+#  .bubble{font-size:12px;max-width:92%;padding:9px 10px}
+#  .right-stack{display:flex;flex-direction:column}.service{font-size:9px;min-height:68px}
+# }
+# </style>
+# """
+# st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
+
+# # --------------------------- SERVICES / AGENT ---------------------------
+
+# def save_callback_request(name, phone, reason):
+#     record = {
+#         "date": datetime.now(ZoneInfo("Africa/Dakar")).isoformat(),
+#         "name": name, "phone": phone, "reason": reason
+#     }
+#     with open(REQUESTS_FILE, "a", encoding="utf-8") as f:
+#         f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+# class BgeM3Embeddings(Embeddings):
+#     """BGE-M3 (1024 dimensions) via une API d'embeddings compatible OpenAI."""
+
+#     def _embed(self, inputs):
+#         if isinstance(inputs, str):
+#             inputs = [inputs]
+
+#         # Mode Cloudflare Workers AI (endpoint natif /ai/run) ou mode compatible OpenAI.
+#         native_cloudflare = EMBED_BASE_URL.endswith("/ai/run")
+
+#         if native_cloudflare:
+#             url = f"{EMBED_BASE_URL}/{EMBED_MODEL}"
+#             payload = {"text": inputs}
+#         else:
+#             url = f"{EMBED_BASE_URL}/embeddings"
+#             payload = {"model": EMBED_MODEL, "input": inputs}
+
+#         response = requests.post(
+#             url,
+#             headers={
+#                 "Authorization": f"Bearer {EMBED_API_KEY}",
+#                 "Content-Type": "application/json",
+#             },
+#             json=payload,
+#             timeout=180,
+#         )
+
+#         if response.status_code in (401, 403):
+#             raise RuntimeError(
+#                 f"EMBED_API_KEY refusée ({response.status_code}). "
+#                 f"Détail : {response.text[:200]}"
+#             )
+#         if response.status_code == 402:
+#             raise RuntimeError(
+#                 "Crédits insuffisants chez le fournisseur d'embeddings (402)."
+#             )
+#         if response.status_code == 404:
+#             raise RuntimeError(
+#                 f"Endpoint ou modèle introuvable (404) : {url}"
+#             )
+
+#         response.raise_for_status()
+#         body = response.json()
+
+#         if native_cloudflare:
+#             vectors = (body.get("result") or {}).get("data")
+#             if not isinstance(vectors, list) or not vectors:
+#                 raise RuntimeError(f"Réponse Cloudflare invalide : {str(body)[:300]}")
+#             return vectors
+
+#         data = body.get("data")
+#         if not isinstance(data, list) or not data:
+#             raise RuntimeError(f"Réponse d'embedding invalide : {str(body)[:300]}")
+#         data = sorted(data, key=lambda item: item.get("index", 0))
+#         return [item["embedding"] for item in data]
+
+#     def embed_query(self, text: str):
+#         if not isinstance(text, str) or not text.strip():
+#             raise ValueError("Le texte à vectoriser est vide.")
+#         return self._embed(text)[0]
+
+#     def embed_documents(self, texts):
+#         return self._embed(list(texts)) if texts else []
+
+
+# @st.cache_resource(show_spinner="Connexion à BGE-M3, Qdrant et au modèle de chat...")
+# def initialize_agent():
+#     """
+#     Initialise AgriChat Sénégal AI :
+#     BGE-M3 (API embeddings) + Qdrant Cloud + LLM (Groq, API compatible OpenAI) + LangGraph.
+#     """
+#     state = {
+#         "agent": None,
+#         "vectorstore": None,
+#         "ollama_ok": False,   # = configuration présente
+#         "gemma_ok": False,    # = LLM de chat opérationnel
+#         "bge_ok": False,
+#         "qdrant_ok": False,
+#         "agent_ok": False,
+#         "points": 0,
+#         "errors": []
+#     }
+
+#     # 1. Vérifier les paramètres indispensables
+#     if not EMBED_API_KEY:
+#         state["errors"].append("EMBED_API_KEY est absent des Secrets Streamlit.")
+#         return state
+#     if not LLM_API_KEY:
+#         state["errors"].append("LLM_API_KEY est absent des Secrets Streamlit.")
+#         return state
+#     if not QDRANT_URL or not QDRANT_API_KEY:
+#         state["errors"].append("QDRANT_URL ou QDRANT_API_KEY est absent des Secrets Streamlit.")
+#         return state
+#     state["ollama_ok"] = True
+
+#     # 2. Imports des composants nécessaires
+#     try:
+#         from qdrant_client import QdrantClient
+#         from langchain_qdrant import QdrantVectorStore
+#         from langchain_openai import ChatOpenAI
+#         from langchain.tools import tool
+#         from langchain.agents import create_agent
+#         from langgraph.checkpoint.memory import InMemorySaver
+#     except Exception as exc:
+#         state["errors"].append(f"Import des bibliothèques : {type(exc).__name__}: {exc}")
+#         return state
+
+#     # 3. Initialiser et tester BGE-M3
+#     try:
+#         embeddings = BgeM3Embeddings()
+
+#         test_vector = embeddings.embed_query(
+#             "Agriculture et développement rural au Sénégal"
+#         )
+
+#         if not test_vector:
+#             raise RuntimeError("BGE-M3 n'a retourné aucun vecteur.")
+
+#         state["bge_ok"] = True
+
+#     except Exception as exc:
+#         state["errors"].append(f"BGE-M3 : {type(exc).__name__}: {exc}")
+#         return state
+
+#     # 4. Connexion à la collection Qdrant existante
+#     try:
+#         client = QdrantClient(
+#             url=QDRANT_URL,
+#             api_key=QDRANT_API_KEY,
+#             timeout=60,
+#             check_compatibility=False
+#         )
+
+#         collection_names = [
+#             item.name for item in client.get_collections().collections
+#         ]
+
+#         if COLLECTION not in collection_names:
+#             raise RuntimeError(
+#                 f"Collection '{COLLECTION}' introuvable. "
+#                 f"Collections disponibles : {collection_names}"
+#             )
+
+#         collection_info = client.get_collection(COLLECTION)
+#         state["points"] = collection_info.points_count or 0
+
+#         vectorstore = QdrantVectorStore.from_existing_collection(
+#             embedding=embeddings,
+#             collection_name=COLLECTION,
+#             url=QDRANT_URL,
+#             api_key=QDRANT_API_KEY
+#         )
+
+#         state["vectorstore"] = vectorstore
+#         state["qdrant_ok"] = True
+
+#     except Exception as exc:
+#         state["errors"].append(f"Qdrant : {type(exc).__name__}: {exc}")
+#         return state
+
+#     # 5. Initialiser le LLM (API compatible OpenAI : Groq par défaut)
+#     try:
+#         llm = ChatOpenAI(
+#             model=MODEL_CHAT,
+#             base_url=LLM_BASE_URL,
+#             api_key=LLM_API_KEY,
+#             temperature=0.2,
+#             timeout=120,
+#             max_retries=2
+#         )
+
+#         test_response = llm.invoke(
+#             "Réponds simplement : AgriChat Sénégal est opérationnel."
+#         )
+
+#         if not getattr(test_response, "content", None):
+#             raise RuntimeError("Le LLM n'a retourné aucune réponse.")
+
+#         state["gemma_ok"] = True
+
+#     except Exception as exc:
+#         state["errors"].append(f"LLM : {type(exc).__name__}: {exc}")
+#         # Aide : lister les modèles réellement accessibles avec cette clé.
+#         try:
+#             models_response = requests.get(
+#                 f"{LLM_BASE_URL}/models",
+#                 headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+#                 timeout=30,
+#             )
+#             models_response.raise_for_status()
+#             ids = sorted(
+#                 m.get("id", "") for m in models_response.json().get("data", [])
+#             )
+#             state["errors"].append(
+#                 "Modèles accessibles avec votre clé (copiez-en un dans LLM_MODEL) : "
+#                 + ", ".join(ids)
+#             )
+#         except Exception as list_exc:
+#             state["errors"].append(
+#                 f"Liste des modèles indisponible : {type(list_exc).__name__}: {list_exc}"
+#             )
+#         return state
+
+#     # 6. Créer l'outil de recherche documentaire et l'agent
+#     try:
+#         @tool
+#         def rechercher_connaissances_agricoles(question: str) -> str:
+#             """Recherche des informations agricoles dans la collection documentaire AgriChat Sénégal."""
+#             if not question or not question.strip():
+#                 return "Veuillez saisir une question agricole."
+
+#             try:
+#                 documents = vectorstore.similarity_search(
+#                     question.strip(),
+#                     k=RAG_TOP_K
+#                 )
+
+#                 if not documents:
+#                     return "Aucun document pertinent trouvé dans la base documentaire agricole."
+
+#                 passages = []
+#                 for index, document in enumerate(documents, start=1):
+#                     source = document.metadata.get("source", "Source non précisée")
+#                     passages.append(
+#                         f"DOCUMENT {index}\n"
+#                         f"Source : {source}\n"
+#                         f"Contenu : {document.page_content}"
+#                     )
+
+#                 return "\n\n".join(passages)
+
+#             except Exception as exc:
+#                 return f"Erreur de recherche documentaire : {type(exc).__name__}: {exc}"
+
+#         system_prompt = """
+# Tu es AgriChat Sénégal AI, un assistant intelligent spécialisé
+# dans l'agriculture et le développement rural au Sénégal.
+
+# Tes missions :
+# - Accompagner les agriculteurs sénégalais.
+# - Informer sur les cultures, les sols, les semences et la fertilisation.
+# - Expliquer les maladies des plantes et les méthodes de prévention.
+# - Conseiller sur l'irrigation et les pratiques agricoles durables.
+# - Aider les utilisateurs à retrouver les informations agricoles disponibles.
+
+# Règles :
+# 1. Utilise l'outil de recherche documentaire pour les questions liées
+#    aux informations contenues dans la base agricole.
+# 2. Ne prétends pas qu'une information figure dans les documents
+#    si elle n'a pas été retrouvée.
+# 3. Ne fabrique jamais de statistiques, de prix ou de références.
+# 4. Distingue clairement les informations retrouvées des connaissances générales.
+# 5. Réponds dans la langue de l'utilisateur : français, wolof ou anglais.
+# 6. Utilise un langage simple, pédagogique et professionnel.
+# 7. Pour les situations phytosanitaires ou vétérinaires complexes,
+#    recommande de consulter un spécialiste compétent.
+# """
+
+#         agent = create_agent(
+#             model=llm,
+#             tools=[rechercher_connaissances_agricoles],
+#             system_prompt=system_prompt,
+#             checkpointer=InMemorySaver()
+#         )
+
+#         state["agent"] = agent
+#         state["agent_ok"] = True
+
+#     except Exception as exc:
+#         state["errors"].append(f"Agent LangGraph : {type(exc).__name__}: {exc}")
+#         return state
+
+#     return state
+
+
+# # --------------------------- SESSION ---------------------------
+# if "language" not in st.session_state:
+#     st.session_state.language = "Français"
+# if "messages" not in st.session_state:
+#     st.session_state.messages = []
+# if "thread_id" not in st.session_state:
+#     st.session_state.thread_id = str(uuid.uuid4())
+# if "active_page" not in st.session_state:
+#     st.session_state.active_page = "Discussion (Chatbot)"
+# if "pending_prompt" not in st.session_state:
+#     st.session_state.pending_prompt = None
+# if "processed_user_count" not in st.session_state:
+#     st.session_state.processed_user_count = 0
+
+# services = initialize_agent()
+# ONLINE = (
+#     services["ollama_ok"] and services["gemma_ok"] and services["bge_ok"]
+#     and services["qdrant_ok"] and services["agent_ok"]
+# )
+# lang = LANGS[st.session_state.language]
+
+# # --------------------------- HERO VISUEL PRINCIPAL ---------------------------
+# HERO_IMAGE = Path(__file__).resolve().parent / "agrichat_hero_banner.png"
+
+# if HERO_IMAGE.exists():
+#     hero_b64 = base64.b64encode(HERO_IMAGE.read_bytes()).decode("ascii")
+#     st.markdown(
+#         f"""
+#         <div class="hero-banner">
+#           <img src="data:image/png;base64,{hero_b64}"
+#                alt="AgriChat Sénégal AI — Assistant agricole intelligent">
+#         </div>
+#         """,
+#         unsafe_allow_html=True
+#     )
+# else:
+#     st.markdown(
+#         """
+#         <div class="hero-fallback">
+#           <div class="hero-fallback-title">🌱 AgriChat Sénégal AI</div>
+#           <div class="hero-fallback-sub">Assistant Agricole Intelligent • Français | Wolof | English</div>
+#         </div>
+#         """,
+#         unsafe_allow_html=True
+#     )
+
+# # --------------------------- NAVIGATION LATÉRALE ---------------------------
+# left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
+
+# PAGES = [
+#     ("Discussion (Chatbot)", "⌂"), ("Conseils agricoles", "🌱"),
+#     ("Élevage", "🐄"), ("Maladies des cultures", "🌿"),
+#     ("Météo & Alerte", "🌤️"), ("Calendrier agricole", "▦"),
+#     ("Prix des marchés", "▥"), ("Documents & Guides", "▤"),
+#     ("À propos", "ⓘ")
+# ]
+
+# with left:
+#     with st.container(key="left_sidebar"):
+#         st.markdown("""
+#         <div class="brand">
+#           <div class="brand-icon">🌱</div>
+#           <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v1.0</span></div></div>
+#         </div>
+#         <div class="brand-desc">
+#           Assistant intelligent pour l'agriculture, l'élevage et la souveraineté alimentaire
+#         </div>
+#         """, unsafe_allow_html=True)
+
+#         for label, icon in PAGES:
+#             active = st.session_state.active_page == label
+#             if st.button(
+#                 f"{icon}   {label}",
+#                 key=f"nav_{label}",
+#                 use_container_width=True,
+#                 type="primary" if active else "secondary"
+#             ):
+#                 st.session_state.active_page = label
+#                 st.rerun()
+
+#         st.markdown("""
+#         <div class="left-foot" aria-label="Illustration agricole du Sénégal">
+#           <svg viewBox="0 0 320 205" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+#             <defs>
+#               <linearGradient id="skyAgri" x1="0" y1="0" x2="0" y2="1">
+#                 <stop offset="0" stop-color="#0a6338"/><stop offset=".55" stop-color="#d9a64b"/><stop offset="1" stop-color="#f7d887"/>
+#               </linearGradient>
+#               <linearGradient id="fieldAgri" x1="0" y1="0" x2="0" y2="1">
+#                 <stop offset="0" stop-color="#6fb52d"/><stop offset="1" stop-color="#164d24"/>
+#               </linearGradient>
+#             </defs>
+#             <rect width="320" height="205" fill="url(#skyAgri)"/>
+#             <circle cx="246" cy="91" r="25" fill="#ffe49a" opacity=".8"/>
+#             <path d="M0 139 Q70 111 135 140 T320 132 V205 H0Z" fill="#477e29"/>
+#             <path d="M0 153 Q85 127 160 151 T320 147 V205 H0Z" fill="url(#fieldAgri)"/>
+#             <g stroke="#b2d94d" stroke-width="2" opacity=".9">
+#               <path d="M8 205l25-45m8 45 22-49m17 49 18-42m25 42 18-49m18 49 18-43m23 43 20-50m19 50 18-42m15 42 17-48"/>
+#             </g>
+#             <path d="M154 158 Q160 127 155 103 Q149 85 132 75 Q145 79 157 93 Q152 65 160 44 Q166 71 165 91 Q180 70 199 67 Q180 83 168 106 Q167 133 176 158Z" fill="#173d20"/>
+#             <g fill="#174b25">
+#               <ellipse cx="159" cy="49" rx="49" ry="19"/><ellipse cx="123" cy="61" rx="34" ry="14"/>
+#               <ellipse cx="198" cy="59" rx="35" ry="15"/><ellipse cx="145" cy="36" rx="29" ry="13"/><ellipse cx="184" cy="37" rx="32" ry="13"/>
+#             </g>
+#             <path d="M0 178 Q75 166 145 183 T320 174 V205 H0Z" fill="#0b4c27"/>
+#             <path d="M0 184 Q95 169 180 187 T320 181 V205 H0Z" fill="#087a38"/>
+#             <path d="M0 192 Q90 178 180 195 T320 189 V205 H0Z" fill="#f3d22d"/>
+#             <path d="M0 199 Q90 187 180 202 T320 197 V205 H0Z" fill="#d83b32"/>
+#             <path d="M62 183l4 9 10 1-8 6 3 9-9-5-9 5 3-9-8-6 10-1Z" fill="#087a38"/>
+#           </svg>
+#           <div class="left-foot-caption">Le numérique au service de l’agriculture sénégalaise 🇸🇳</div>
+#         </div>
+#         """, unsafe_allow_html=True)
+
+# with center:
+#     if st.session_state.active_page == "Discussion (Chatbot)":
+#         st.markdown(
+#             '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
+#             '<small>Posez votre question à Dieng Ibrahima, votre assistant intelligent.</small></div></div>',
+#             unsafe_allow_html=True
+#         )
+
+#         submitted = False
+#         typed_prompt = ""
+
+#         with st.container(key="chat_shell"):
+#             with st.container(height=410, key="chat_messages"):
+#                 if not st.session_state.messages:
+#                     st.markdown(f"""
+#                     <div class="chat-line">
+#                       <div class="avatar">🤖</div>
+#                       <div class="bubble bot">
+#                         <div class="bot-name">AgriChat Sénégal AI</div>
+#                         {html.escape(lang['welcome'])}
+#                       </div>
+#                     </div>
+#                     """, unsafe_allow_html=True)
+
+#                 for message in st.session_state.messages:
+#                     if message["role"] == "user":
+#                         st.markdown(f"""
+#                         <div class="chat-line user">
+#                           <div class="bubble user">
+#                             {html.escape(message['content'])}
+#                             <div class="timestamp">{message.get('time','')}</div>
+#                           </div>
+#                         </div>
+#                         """, unsafe_allow_html=True)
+#                     else:
+#                         st.markdown(f"""
+#                         <div class="chat-line">
+#                           <div class="avatar">🤖</div>
+#                           <div class="bubble bot">
+#                             <div class="bot-name">AgriChat Sénégal AI</div>
+#                             {html.escape(message['content']).replace(chr(10), '<br>')}
+#                             <div class="timestamp">{message.get('time','')}</div>
+#                           </div>
+#                         </div>
+#                         """, unsafe_allow_html=True)
+
+#                 pending_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
+#                 processed_count = st.session_state.get("processed_user_count", 0)
+#                 if pending_count > processed_count:
+#                     st.markdown("""
+#                     <div class="chat-line">
+#                       <div class="avatar">🤖</div>
+#                       <div>
+#                         <div class="bot-name">Ndiaga écrit</div>
+#                         <div class="typing-bubble" aria-label="Dieng Ibrahima est en train d’écrire"><i></i><i></i><i></i></div>
+#                       </div>
+#                     </div>
+#                     """, unsafe_allow_html=True)
+
+#             st.markdown('<div class="quick-title">Exemples de questions :</div>', unsafe_allow_html=True)
+#             quick_cols = st.columns(5)
+#             for i, quick_prompt in enumerate(lang["quick"]):
+#                 with quick_cols[i]:
+#                     if st.button(
+#                         quick_prompt,
+#                         key=f"quick_{st.session_state.language}_{i}",
+#                         use_container_width=True
+#                     ):
+#                         st.session_state.pending_prompt = quick_prompt
+#                         st.rerun()
+
+#             with st.form("chat_composer", clear_on_submit=True, border=False):
+#                 input_col, send_col = st.columns([8, 1])
+#                 with input_col:
+#                     typed_prompt = st.text_input(
+#                         "Votre message",
+#                         placeholder=lang["placeholder"],
+#                         label_visibility="collapsed",
+#                         key="chat_message_input"
+#                     )
+#                 with send_col:
+#                     submitted = st.form_submit_button("➤", use_container_width=True)
+
+#         # Traitement des questions saisies ou choisies parmi les suggestions.
+#         prompt = None
+#         if st.session_state.pending_prompt:
+#             prompt = st.session_state.pending_prompt.strip()
+#             st.session_state.pending_prompt = None
+#         elif submitted and typed_prompt and typed_prompt.strip():
+#             prompt = typed_prompt.strip()
+
+#         if prompt:
+#             st.session_state.messages.append({
+#                 "role": "user",
+#                 "content": prompt,
+#                 "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
+#             })
+#             st.rerun()
+
+#         user_count = sum(1 for m in st.session_state.messages if m["role"] == "user")
+#         if user_count > st.session_state.processed_user_count:
+#             question = next(
+#                 m["content"] for m in reversed(st.session_state.messages)
+#                 if m["role"] == "user"
+#             )
+
+#             if not ONLINE:
+#                 answer = (
+#                     "Je ne suis pas encore connecté à mon moteur IA. "
+#                     "Ouvrez le « Diagnostic des connexions » en bas de page "
+#                     "pour voir l'erreur exacte."
+#                 )
+#             else:
+#                 try:
+#                     instruction = lang["instruction"]
+#                     user_message = (
+#                         f"[LANGUE DE RÉPONSE : {st.session_state.language}. "
+#                         f"{instruction}]\n\n{question}"
+#                     )
+
+#                     result = services["agent"].invoke(
+#                         {"messages": [{"role": "user", "content": user_message}]},
+#                         config={
+#                             "configurable": {
+#                                 "thread_id": st.session_state.thread_id
+#                             }
+#                         }
+#                     )
+
+#                     answer = ""
+#                     result_messages = result.get("messages", [])
+
+#                     for msg in reversed(result_messages):
+#                         if getattr(msg, "type", "") == "ai":
+#                             content = getattr(msg, "content", "")
+
+#                             if isinstance(content, str) and content.strip():
+#                                 answer = content.strip()
+#                                 break
+
+#                             elif isinstance(content, list):
+#                                 text_parts = [
+#                                     part.get("text", "")
+#                                     for part in content
+#                                     if isinstance(part, dict)
+#                                     and part.get("type") == "text"
+#                                 ]
+#                                 answer = "\n".join(
+#                                     part for part in text_parts if part.strip()
+#                                 ).strip()
+#                                 if answer:
+#                                     break
+
+#                     if not answer:
+#                         answer = "Je n'ai pas réussi à produire une réponse. Réessayez."
+
+#                 except Exception as exc:
+#                     answer = (
+#                         f"Une erreur est survenue pendant la génération : "
+#                         f"{type(exc).__name__}: {exc}"
+#                     )
+
+#             st.session_state.messages.append({
+#                 "role": "assistant",
+#                 "content": answer,
+#                 "time": datetime.now(ZoneInfo("Africa/Dakar")).strftime("%H:%M")
+#             })
+#             st.session_state.processed_user_count = user_count
+#             st.rerun()
+
+#         if st.session_state.messages and st.button("🗑️ Effacer la conversation", key="clear_chat"):
+#             st.session_state.messages = []
+#             st.session_state.thread_id = str(uuid.uuid4())
+#             st.session_state.processed_user_count = 0
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Conseils agricoles":
+#         st.markdown("## 🌱 Conseils agricoles")
+#         st.write("Posez une question sur les cultures, les sols, les semences, la fertilisation, l'irrigation ou les ravageurs.")
+#         q = st.text_area("Votre question", placeholder="Ex. : Comment préparer le sol pour la culture de l'arachide ?")
+#         if st.button("Demander à Dieng Ibrahima", type="primary") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Élevage":
+#         st.markdown("## 🐄 Élevage et santé animale")
+#         q = st.text_area("Décrivez votre question sur l'élevage")
+#         if st.button("Interroger Dieng Ibrahima", type="primary") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Maladies des cultures":
+#         st.markdown("## 🍃 Maladies et ravageurs")
+#         q = st.text_area("Décrivez les symptômes observés, la culture et votre commune")
+#         if st.button("Demander une orientation", type="primary") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Météo & Alerte":
+#         st.markdown("## 🌤️ Météo agricole et alertes")
+#         st.info("Aucune API météo temps réel n'est connectée dans cette version. Les réponses documentaires ne remplacent pas une prévision actualisée.")
+#         q = st.text_input("Votre commune et votre question météo")
+#         if st.button("Demander à Ndiaga") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Calendrier agricole":
+#         st.markdown("## 🗓️ Calendrier agricole")
+#         q = st.text_area("Culture, région et période concernées")
+#         if st.button("Consulter le calendrier") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Prix des marchés":
+#         st.markdown("## 📊 Prix des marchés")
+#         st.info("Les prix ne sont pas affichés comme données en temps réel sans source de marché actualisée.")
+#         q = st.text_input("Produit et marché concernés")
+#         if st.button("Demander à Dieng Ibrahima") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "Documents & Guides":
+#         st.markdown("## 📄 Documents et guides")
+#         st.write("Interrogez les documents agricoles indexés dans la base Qdrant.")
+#         q = st.text_input("Que souhaitez-vous retrouver dans les guides ?")
+#         if st.button("Rechercher dans les documents") and q.strip():
+#             st.session_state.pending_prompt = q.strip()
+#             st.session_state.active_page = "Discussion (Chatbot)"
+#             st.rerun()
+
+#     elif st.session_state.active_page == "À propos":
+#         st.markdown("## ℹ️ À propos d'AgriChat Sénégal AI")
+#         st.write("Prototype d'assistant conversationnel agricole multilingue développé avec Streamlit, BGE-M3, Qdrant, LangGraph et un modèle de langage via API compatible OpenAI.")
+#         st.warning("Ce prototype n'est pas présenté comme un service officiellement agréé par le Ministère. Les recommandations doivent être vérifiées par les services techniques compétents.")
+
+# with right:
+#     st.markdown('<div class="right-stack">', unsafe_allow_html=True)
+#     st.markdown('<div class="right-card">', unsafe_allow_html=True)
+#     st.markdown('<div class="lang-title">🌐 Langue / Language</div>', unsafe_allow_html=True)
+
+#     language_buttons = [
+#         ("Français", "🇫🇷 Français"),
+#         ("Wolof", "🇸🇳 Wolof"),
+#         ("English", "🇬🇧 English"),
+#     ]
+#     with st.container(key="language_switch"):
+#         language_cols = st.columns(3, gap="small")
+#         for col, (language_code, button_label) in zip(language_cols, language_buttons):
+#             with col:
+#                 if st.button(
+#                     button_label,
+#                     key=f"language_{language_code.lower()}",
+#                     use_container_width=True,
+#                     type="primary" if st.session_state.language == language_code else "secondary",
+#                 ):
+#                     if st.session_state.language != language_code:
+#                         st.session_state.language = language_code
+#                         st.rerun()
+
+#     st.markdown('</div>', unsafe_allow_html=True)
+
+#     st.markdown("""
+#     <div class="weather">
+#       <div class="weather-title">📍 Thiès, Sénégal</div>
+#       <div class="weather-flex">
+#         <div><div style="font-size:26px">🌤️ <span class="temp">28°C</span></div><small>Exemple illustratif</small></div>
+#         <div class="weather-details">💧 Humidité : —<br>💨 Vent : —<br>🌧️ Pluie : —</div>
+#       </div>
+#     </div>
+#     <div class="right-card">
+#       <div class="card-title">🌿 Services clés</div>
+#       <div class="services">
+#         <div class="service"><b>🌱</b>Conseils<br>cultures</div>
+#         <div class="service"><b>🐄</b>Élevage<br>& santé animale</div>
+#         <div class="service"><b>🔎</b>Maladies<br>des cultures</div>
+#         <div class="service"><b>🌤️</b>Météo<br>agricole</div>
+#         <div class="service"><b>🗓️</b>Calendrier<br>agricole</div>
+#         <div class="service"><b>🤝</b>Programmes<br>agricoles</div>
+#       </div>
+#     </div>
+#     <div class="farmer">
+#       <strong>Un accompagnement numérique au service des agriculteurs sénégalais 🌱</strong>
+#       <small>Des informations accessibles en français, wolof et anglais.</small>
+#     </div>
+#     <div class="footer-note">Prototype de démonstration • Données météo non connectées</div>
+#     """, unsafe_allow_html=True)
+#     st.markdown('</div>', unsafe_allow_html=True)
+
+# # --------------------------- DIAGNOSTIC ---------------------------
+# with st.expander("🔧 Diagnostic des connexions"):
+#     st.write("Configuration (clés présentes) :", "✅" if services["ollama_ok"] else "❌")
+#     st.write("LLM de chat :", "✅" if services["gemma_ok"] else "❌")
+#     st.write("BGE-M3 (embeddings) :", "✅" if services["bge_ok"] else "❌")
+#     st.write("Qdrant :", "✅" if services["qdrant_ok"] else "❌")
+#     st.write("Agent LangGraph :", "✅" if services["agent_ok"] else "❌")
+#     st.write("Secrets lus par l'application (noms seulement) :")
+#     for _name in SECRET_NAMES:
+#         st.write(f"- {_name} :", "✅ présent" if os.getenv(_name) else "❌ absent")
+#     if SECRETS_ERROR:
+#         st.error(f"Lecture des Secrets impossible : {SECRETS_ERROR}")
+#     st.write("Modèle de chat :", MODEL_CHAT)
+#     st.write("Collection :", COLLECTION)
+#     st.write("Vecteurs :", services["points"])
+#     if services["errors"]:
+#         for error in services["errors"]:
+#             st.error(error)
+#     if st.button("Réinitialiser les connexions"):
+#         st.cache_resource.clear()
+#         st.rerun()
+
+# st.markdown("""
+# <div style="text-align:center;color:#607a64;font-size:10px;margin-top:14px">
+# AgriChat Sénégal AI • Prototype de démonstration • Les conseils techniques doivent être vérifiés auprès des services compétents.
+# </div>
+# """, unsafe_allow_html=True)
+# # fIN
+# # debut
 import os
 import json
 import uuid
@@ -1848,6 +2837,11 @@ RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
 TOP_K = RAG_TOP_K
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+PROFILE_IMAGE = Path(APP_DIR) / "profile_dieng.webp"
+PROFILE_DATA_URI = ""
+if PROFILE_IMAGE.exists():
+    _profile_mime = "image/webp"
+    PROFILE_DATA_URI = f"data:{_profile_mime};base64," + base64.b64encode(PROFILE_IMAGE.read_bytes()).decode("ascii")
 REQUESTS_FILE = os.path.join(APP_DIR, "demandes_conseillers_agricoles.jsonl")
 
 LANGS = {
@@ -2049,6 +3043,109 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
  .bubble{font-size:12px;max-width:92%;padding:9px 10px}
  .right-stack{display:flex;flex-direction:column}.service{font-size:9px;min-height:68px}
 }
+
+/* ===== AgriChat UI refresh — interface institutionnelle ===== */
+:root{
+ --agri-forest:#063d27;--agri-deep:#032f20;--agri-green:#07843e;
+ --agri-lime:#39c52a;--agri-mint:#eaf8ef;--agri-line:#d6e9dc;
+ --agri-ink:#173b2b;--agri-muted:#6b8275;
+}
+.stApp{background:radial-gradient(circle at 50% 0%,#f8fff9 0,#edf7ef 48%,#e6f1e8 100%)!important}
+.block-container{max-width:1780px!important;padding:1rem 1.15rem 2rem!important}
+.hero-banner{border-radius:22px!important;box-shadow:0 14px 34px #063d2722!important}
+.hero-banner img{max-height:390px!important;object-fit:cover!important}
+.profile-topbar{
+ display:flex;align-items:center;justify-content:flex-end;gap:11px;
+ margin:0 2px 11px;color:var(--agri-ink);font-size:12px;font-weight:700;
+}
+.profile-status{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;
+ background:#fff;border:1px solid var(--agri-line);border-radius:999px;
+ box-shadow:0 3px 12px #123d2410}
+.profile-status i{width:8px;height:8px;background:#22b34b;border-radius:50%;display:inline-block}
+.profile-top-avatar{width:43px;height:43px;border-radius:50%;object-fit:cover;
+ border:3px solid #fff;box-shadow:0 3px 12px #0a43262c}
+.profile-top-fallback{width:43px;height:43px;border-radius:50%;display:grid;place-items:center;
+ background:#087b3c;color:#fff;font-weight:900;border:3px solid white}
+.layout{grid-template-columns:270px minmax(500px,1fr) 350px!important;gap:16px!important}
+.st-key-left_sidebar{
+ background:linear-gradient(180deg,#06472d 0%,#033c27 55%,#022f20 100%)!important;
+ border:1px solid #ffffff1c!important;border-radius:22px!important;
+ box-shadow:0 14px 30px #063d2724!important;padding:20px 14px 12px!important;
+}
+.st-key-left_sidebar .brand-icon{background:linear-gradient(145deg,#0c7040,#032f20)!important;
+ border-color:#d9e98d!important;box-shadow:0 0 0 5px #ffffff10!important}
+.st-key-left_sidebar .brand-name{letter-spacing:-.8px!important}
+.st-key-left_sidebar [data-testid="stButton"]>button{min-height:46px!important;
+ border-radius:12px!important;font-size:13px!important;transition:all .18s ease!important}
+.st-key-left_sidebar [data-testid="stButton"]>button[kind="primary"]{
+ background:linear-gradient(100deg,#4bd52b,#14a44a)!important;
+ border-color:#78e35c!important;box-shadow:0 5px 15px #001e1240!important}
+.chat-heading{background:linear-gradient(110deg,#f1fbf2,#e4f5e8)!important;
+ border:1px solid #d4e9d8!important;border-radius:17px!important;padding:15px 18px!important;
+ box-shadow:0 4px 14px #16482a0c!important}
+.chat-heading strong{font-size:18px!important}
+.st-key-chat_shell{padding:16px!important;border-radius:24px!important;
+ background:rgba(255,255,255,.88)!important;border:1px solid #d8e9dd!important;
+ box-shadow:0 12px 34px #0a452515!important}
+.st-key-chat_messages{height:510px!important;max-height:510px!important;min-height:510px!important;
+ border-radius:19px!important;padding:18px!important;
+ background-image:linear-gradient(rgba(249,255,250,.76),rgba(249,255,250,.76)),url("data:image/webp;base64,__CHAT_BG__")!important}
+.chat-line{gap:11px!important;margin:11px 0!important}
+.avatar{width:42px!important;height:42px!important;flex:0 0 42px!important;
+ border:2px solid #c9e7ce!important;background:#effaf0!important}
+.avatar-photo{width:42px;height:42px;flex:0 0 42px;object-fit:cover;object-position:center 25%;
+ border-radius:50%;border:2px solid #fff;box-shadow:0 3px 10px #16482a24}
+.bubble{font-size:13px!important;line-height:1.55!important;padding:13px 16px!important;
+ max-width:min(84%,720px)!important;border-radius:17px!important}
+.bubble.user{background:linear-gradient(135deg,#dff8df,#c9f0d0)!important;
+ border:1px solid #b9e5c0!important;border-radius:17px 17px 5px 17px!important}
+.bubble.bot{background:#fff!important;border:1px solid #e1eee4!important;
+ border-radius:5px 17px 17px 17px!important}
+.bot-name{font-size:12px!important;letter-spacing:.1px!important}
+.quick-title{font-size:13px!important;margin:13px 0 8px!important}
+.st-key-chat_shell [data-testid="stForm"]{margin-top:9px!important}
+.st-key-chat_shell div[data-testid="stTextInput"] input{
+ min-height:50px!important;border-radius:28px!important;padding-left:18px!important;
+ border:1px solid #d4e5d8!important;box-shadow:inset 0 1px 3px #174c2008!important}
+.st-key-chat_shell [data-testid="stFormSubmitButton"] button{
+ min-height:50px!important;min-width:54px!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#20b34e,#087a37)!important;
+ box-shadow:0 5px 14px #087b3730!important}
+.right-stack{gap:14px!important}
+.right-card{border-radius:20px!important;border:1px solid #dbece0!important;
+ box-shadow:0 8px 22px #10432610!important;padding:15px!important}
+.weather{border-radius:20px!important;background:linear-gradient(120deg,#087b43,#03462d)!important;
+ box-shadow:0 8px 20px #0c48221c!important;padding:18px!important}
+.card-title{border-radius:13px!important;background:linear-gradient(100deg,#087d3b,#24b34d)!important;
+ padding:11px 13px!important}
+.service{border-radius:14px!important;min-height:88px!important;padding:12px 5px!important;
+ background:linear-gradient(180deg,#fbfff9,#eff9ee)!important;transition:transform .18s ease,box-shadow .18s ease}
+.service:hover{transform:translateY(-2px);box-shadow:0 6px 14px #174c2015}
+.farmer{border-radius:20px!important;box-shadow:0 8px 20px #10432614!important}
+.footer-note{font-size:10px!important;color:#72877a!important}
+.st-key-language_switch [data-testid="stButton"]>button{min-height:43px!important}
+@media(max-width:1150px){
+ .layout{grid-template-columns:225px minmax(0,1fr)!important}
+ .right-stack{grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+ .block-container{padding:.35rem .35rem 1rem!important}
+ .profile-topbar{margin-bottom:7px}
+ .profile-status{font-size:10px;padding:6px 9px}
+ .profile-top-avatar,.profile-top-fallback{width:36px;height:36px}
+ .layout{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .st-key-left_sidebar{min-height:0!important;padding:12px 10px!important}
+ .st-key-chat_messages{height:430px!important;min-height:430px!important;max-height:430px!important;padding:10px!important}
+ .st-key-chat_shell{padding:9px!important}
+ .bubble{font-size:12px!important;max-width:88%!important;padding:10px 11px!important}
+ .avatar-photo,.avatar{width:33px!important;height:33px!important;flex-basis:33px!important}
+ .right-stack{display:flex!important;flex-direction:column!important}
+ .service{min-height:72px!important}
+}
+@media(min-width:761px) and (max-width:1150px){
+ .st-key-chat_messages{height:470px!important;min-height:470px!important;max-height:470px!important}
+}
+
 </style>
 """
 st.markdown(STYLE.replace("__CHAT_BG__", CHAT_BG_B64), unsafe_allow_html=True)
@@ -2385,6 +3482,23 @@ else:
         unsafe_allow_html=True
     )
 
+# --------------------------- IDENTITÉ DU COMPTE ---------------------------
+if PROFILE_DATA_URI:
+    _profile_markup = f'<img class="profile-top-avatar" src="{PROFILE_DATA_URI}" alt="Photo de Dieng Ibrahima">'
+else:
+    _profile_markup = '<div class="profile-top-fallback">DI</div>'
+
+st.markdown(
+    f"""
+    <div class="profile-topbar">
+      <span class="profile-status"><i></i> Assistant agricole disponible</span>
+      <span class="profile-status">🇸🇳 Sénégal Digital Agriculture</span>
+      {_profile_markup}
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
 # --------------------------- NAVIGATION LATÉRALE ---------------------------
 left, center, right = st.columns([0.82, 2.55, 1.08], gap="small")
 
@@ -2401,7 +3515,7 @@ with left:
         st.markdown("""
         <div class="brand">
           <div class="brand-icon">🌱</div>
-          <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v1.0</span></div></div>
+          <div><div class="brand-name">AgriChat<br>Sénégal AI <span class="version">v2.0</span></div></div>
         </div>
         <div class="brand-desc">
           Assistant intelligent pour l'agriculture, l'élevage et la souveraineté alimentaire
@@ -2456,7 +3570,7 @@ with center:
     if st.session_state.active_page == "Discussion (Chatbot)":
         st.markdown(
             '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
-            '<small>Posez votre question à Dieng Ibrahima, votre assistant intelligent.</small></div></div>',
+            '<small>Votre assistant agricole intelligent • Français, Wolof et English.</small></div></div>',
             unsafe_allow_html=True
         )
 
@@ -2484,6 +3598,7 @@ with center:
                             {html.escape(message['content'])}
                             <div class="timestamp">{message.get('time','')}</div>
                           </div>
+                          {f'<img class="avatar-photo" src="{PROFILE_DATA_URI}" alt="Dieng Ibrahima">' if PROFILE_DATA_URI else '<div class="profile-top-fallback">DI</div>'}
                         </div>
                         """, unsafe_allow_html=True)
                     else:
@@ -2773,3 +3888,4 @@ st.markdown("""
 AgriChat Sénégal AI • Prototype de démonstration • Les conseils techniques doivent être vérifiés auprès des services compétents.
 </div>
 """, unsafe_allow_html=True)
+
