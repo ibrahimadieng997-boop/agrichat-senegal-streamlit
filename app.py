@@ -2857,21 +2857,21 @@ LANGS = {
     "Français": {
         "flag": "🇫🇷", "placeholder": "Écrivez votre question ici...",
         "intro": "Posez vos questions sur les cultures, l’élevage, les intrants, les maladies et les programmes agricoles.",
-        "welcome": "Bonjour ! Je suis Dieng Ibrahima, votre assistant agricole. Comment puis-je vous aider ?",
+        "welcome": "Bonjour ! Je suis AgriChat Sénégal AI 🌱. Votre assistant agricole intelligent. Comment puis-je vous aider aujourd’hui ?",
         "quick": ["Conseil culture", "Santé animale", "Maladies des cultures", "Calendrier agricole", "Aides & subventions"],
         "instruction": "Réponds en français clair, simple et professionnel."
     },
     "Wolof": {
         "flag": "🇸🇳", "placeholder": "Bindal sa laaj fii...",
         "intro": "Laaj ci mbay, bey, mala, garab yi ak ndimbal yi ci wàllu agirikiltir.",
-        "welcome": "Asalaam maalekum ! Man maa ngi fi ngir dimbali leen ci mbay mi. Lan nga bëgg xam ?",
+        "welcome": "Asalaam maalekum ! Man AgriChat Sénégal AI laa. Maa ngi fi ngir dimbali leen ci mbay mi. Lan nga bëgg xam tey ?",
         "quick": ["Ndimbal ci mbay", "Wér-gu-yaramu mala", "Jàngoro yi", "Jamono ji", "Ndimbal yi"],
         "instruction": "Tontu ci wolof bu leer te yomb. Si tu ne peux pas garantir une réponse fiable en wolof, précise-le et réponds en français."
     },
     "English": {
         "flag": "🇬🇧", "placeholder": "Type your question here...",
         "intro": "Ask about crops, livestock, farm inputs, diseases and agricultural support programmes.",
-        "welcome": "Hello! I am Dieng Ibrahima, your agricultural assistant. How can I help you?",
+        "welcome": "Hello! I’m AgriChat Sénégal AI 🌱, your intelligent agricultural assistant. How can I help you today?",
         "quick": ["Crop advice", "Animal health", "Crop diseases", "Crop calendar", "Grants & support"],
         "instruction": "Answer in clear, simple and professional English."
     },
@@ -3173,6 +3173,46 @@ div[data-testid="stChatInput"]{border-radius:25px!important}
 }
 @media(min-width:761px) and (max-width:1150px){
  .st-key-chat_messages{height:500px!important;min-height:500px!important;max-height:500px!important}
+}
+
+
+/* ===== Accueil chatbot : présentation compacte inspirée de la référence ===== */
+.welcome-row{
+  display:flex!important;align-items:flex-start!important;gap:13px!important;
+  width:100%!important;margin:2px 0 17px!important;
+}
+.welcome-avatar{
+  width:62px!important;height:62px!important;flex:0 0 62px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  border-radius:50%!important;background:radial-gradient(circle at 35% 25%,#ffffff 0,#eaf8ee 58%,#ccebd4 100%)!important;
+  border:2px solid #cce8d3!important;box-shadow:0 5px 15px #0c71301c!important;
+  font-size:35px!important;line-height:1!important;
+}
+.welcome-content{min-width:0!important;flex:1 1 auto!important}
+.welcome-title{
+  display:flex!important;align-items:center!important;gap:8px!important;
+  color:#17251c!important;font-size:15px!important;font-weight:850!important;
+  line-height:1.25!important;margin:0 0 7px 1px!important;
+}
+.welcome-verified{
+  width:17px!important;height:17px!important;flex:0 0 17px!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  border-radius:50%!important;background:#16a34a!important;color:#fff!important;
+  font-size:11px!important;font-weight:900!important;
+}
+.welcome-bubble{
+  display:block!important;width:fit-content!important;max-width:100%!important;
+  padding:10px 15px!important;border-radius:5px 17px 17px 17px!important;
+  background:linear-gradient(120deg,#f0f4f3,#e8eeee)!important;
+  border:1px solid #dce7e3!important;color:#17251e!important;
+  font-size:14px!important;line-height:1.42!important;font-weight:500!important;
+  box-shadow:0 4px 12px #163e2710!important;overflow-wrap:anywhere!important;
+}
+@media(max-width:760px){
+  .welcome-row{gap:9px!important;margin:1px 0 14px!important}
+  .welcome-avatar{width:49px!important;height:49px!important;flex-basis:49px!important;font-size:29px!important}
+  .welcome-title{font-size:13px!important;margin-bottom:6px!important}
+  .welcome-bubble{font-size:12px!important;padding:9px 11px!important;line-height:1.4!important}
 }
 
 </style>
@@ -3634,12 +3674,6 @@ with left:
 
 with center:
     if st.session_state.active_page == "Discussion (Chatbot)":
-        st.markdown(
-            '<div class="chat-heading"><span>💬</span><div><strong>Votre assistant agricole</strong>'
-            '<small>Votre assistant agricole intelligent • Français, Wolof et English.</small></div></div>',
-            unsafe_allow_html=True
-        )
-
         submitted = False
         typed_prompt = ""
 
@@ -3647,11 +3681,14 @@ with center:
             with st.container(height=520, key="chat_messages"):
                 if not st.session_state.messages:
                     st.markdown(f"""
-                    <div class="chat-line">
-                      <div class="avatar">🤖</div>
-                      <div class="bubble bot">
-                        <div class="bot-name">AgriChat Sénégal AI</div>
-                        {html.escape(lang['welcome'])}
+                    <div class="welcome-row">
+                      <div class="welcome-avatar" aria-label="Assistant robot">🤖</div>
+                      <div class="welcome-content">
+                        <div class="welcome-title">
+                          AgriChat Sénégal AI
+                          <span class="welcome-verified" aria-label="Assistant actif">✓</span>
+                        </div>
+                        <div class="welcome-bubble">{html.escape(lang['welcome'])}</div>
                       </div>
                     </div>
                     """, unsafe_allow_html=True)
