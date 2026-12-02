@@ -5581,9 +5581,13 @@ def initialize_agent():
         state["errors"].append(f"Qdrant : {type(exc).__name__}: {exc}"); return state
 
     try:
+        # Les modèles « gpt-oss » raisonnent avant de répondre : on limite cet effort et on
+        # laisse plus de tokens (la réflexion compte dans max_tokens, sinon la réponse est coupée).
+        is_reasoning = "gpt-oss" in MODEL_CHAT.lower()
+        extra = {"model_kwargs": {"reasoning_effort": "low"}} if is_reasoning else {}
         state["llm"] = ChatOpenAI(model=MODEL_CHAT, base_url=LLM_BASE_URL, api_key=LLM_API_KEY,
                                   temperature=0.2, timeout=LLM_TIMEOUT, max_retries=1,
-                                  max_tokens=LLM_MAX_TOKENS)
+                                  max_tokens=1500 if is_reasoning else LLM_MAX_TOKENS, **extra)
         state["llm_ok"] = True
         state["agent_ok"] = True
     except Exception as exc:
