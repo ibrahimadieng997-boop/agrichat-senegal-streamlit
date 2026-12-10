@@ -2057,7 +2057,13 @@ HISTORY_MESSAGES = 6    # derniers messages envoyés au modèle
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 if not GROQ_API_KEY and "api.groq.com" in LLM_BASE_URL.lower():
     GROQ_API_KEY = LLM_API_KEY  # Réutilise la clé du LLM si le fournisseur est Groq.
-STT_MODEL = "whisper-large-v3-turbo"
+# Le modèle complet est essayé en premier : certaines organisations bloquent
+# whisper-large-v3-turbo mais autorisent whisper-large-v3.
+STT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3").strip()
+STT_FALLBACK_MODELS = [m.strip() for m in os.getenv(
+    "GROQ_STT_FALLBACK_MODELS", ""
+).split(",") if m.strip()]
+STT_MODELS = list(dict.fromkeys([STT_MODEL, *STT_FALLBACK_MODELS]))
 STT_MAX_BYTES = 25 * 1024 * 1024  # limite pratique d'envoi audio : 25 Mo
 
 groq_client = None
@@ -2068,15 +2074,34 @@ if Groq is not None and GROQ_API_KEY:
         log.warning("Initialisation Groq impossible : %s: %s", type(exc).__name__, exc)
 
 
-def transcribe_audio(audio_file) -> str:
-    """Transcrit un fichier audio Streamlit avec Whisper via Groq.
+class STTModelPermissionError(RuntimeError):
+    """Tous les modèles Whisper configurés sont interdits pour l'organisation."""
 
-    La langue n'est pas imposée : Whisper détecte automatiquement le français,
-    l'anglais ou la langue réellement parlée. La qualité du wolof dépend du modèle.
+
+def _is_model_permission_error(exc: Exception) -> bool:
+    """Reconnaît le blocage d'un modèle par les permissions Groq."""
+    message = str(exc).lower()
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    if body:
+        message += " " + str(body).lower()
+    return (
+        status == 403
+        or "model_permission_blocked_org" in message
+        or ("blocked at the organization level" in message)
+        or ("model" in message and "permission" in message and "403" in message)
+    )
+
+
+def transcribe_audio(audio_file) -> str:
+    """Transcrit l'audio avec Groq Whisper et essaie les modèles de secours.
+
+    Le français et l'anglais sont généralement bien pris en charge. La qualité
+    du wolof dépend du modèle et peut nécessiter une vérification de la transcription.
     """
     if groq_client is None:
         raise RuntimeError(
-            "Reconnaissance vocale indisponible. Installez groq et configurez GROQ_API_KEY."
+            "Reconnaissance vocale indisponible : installez `groq` et configurez GROQ_API_KEY."
         )
     if audio_file is None:
         return ""
@@ -2089,29 +2114,51 @@ def transcribe_audio(audio_file) -> str:
 
     mime_type = (getattr(audio_file, "type", None) or "audio/wav").lower()
     mime_to_ext = {
-        "audio/wav": "wav",
-        "audio/x-wav": "wav",
-        "audio/webm": "webm",
-        "audio/ogg": "ogg",
-        "audio/mpeg": "mp3",
-        "audio/mp3": "mp3",
-        "audio/mp4": "m4a",
-        "audio/x-m4a": "m4a",
+        "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm",
+        "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp3": "mp3",
+        "audio/mp4": "m4a", "audio/x-m4a": "m4a",
     }
     extension = mime_to_ext.get(mime_type, "wav")
-
-    result = groq_client.audio.transcriptions.create(
-        file=(f"agrichat_question.{extension}", audio_bytes, mime_type),
-        model=STT_MODEL,
-        response_format="json",
-        prompt=(
-            "Contexte agricole au Sénégal. Termes possibles : arachide, mil, maïs, "
-            "riz, niébé, horticulture, irrigation, semences, engrais, ravageurs, "
-            "pluviométrie, élevage. Transcrire fidèlement les paroles dans la langue "
-            "effectivement parlée, sans les traduire."
-        ),
+    audio_payload = (f"agrichat_question.{extension}", audio_bytes, mime_type)
+    prompt = (
+        "Contexte agricole au Sénégal. Termes possibles : arachide, mil, maïs, "
+        "riz, niébé, horticulture, irrigation, semences, engrais, ravageurs, "
+        "pluviométrie, élevage. Transcrire fidèlement les paroles dans la langue "
+        "effectivement parlée, sans les traduire."
     )
-    return (getattr(result, "text", "") or "").strip()
+
+    permission_errors = []
+    for model_name in STT_MODELS:
+        try:
+            result = groq_client.audio.transcriptions.create(
+                file=audio_payload,
+                model=model_name,
+                response_format="json",
+                temperature=0.0,
+                prompt=prompt,
+            )
+            # Mémorise le modèle qui a réellement fonctionné pour le diagnostic.
+            global STT_MODEL
+            STT_MODEL = model_name
+            return (getattr(result, "text", "") or "").strip()
+        except Exception as exc:
+            if _is_model_permission_error(exc):
+                permission_errors.append(model_name)
+                log.warning("Modèle Whisper %s interdit par l'organisation Groq.", model_name)
+                continue
+            # Les erreurs de clé, quota, réseau ou format ne doivent pas être
+            # masquées par un essai automatique d'un autre modèle.
+            raise
+
+    raise STTModelPermissionError(
+        "Groq refuse tous les modèles Whisper configurés : "
+        + ", ".join(permission_errors)
+        + ". Il faut autoriser au moins un modèle dans les paramètres de l'organisation : "
+        "https://console.groq.com/settings/limits. "
+        "Si vous ne gérez pas cette organisation, demandez à son administrateur "
+        "d'autoriser whisper-large-v3. Vous pouvez aussi définir GROQ_STT_MODEL "
+        "avec un modèle autorisé."
+    )
 
 
 def render_speech_player(answer: str, language: str) -> None:
@@ -3058,8 +3105,10 @@ with main:
                                 st.rerun()
                             else:
                                 st.warning("Aucune parole reconnue. Parlez clairement puis réessayez.")
+                        except STTModelPermissionError as exc:
+                            st.error("Aucun modèle Whisper autorisé pour cette organisation Groq.")
+                            st.warning(str(exc))
                         except Exception as exc:
-                            st.session_state.last_audio_hash = audio_hash
                             st.error("La transcription audio a échoué.")
                             st.caption(f"{type(exc).__name__}: {exc}")
 
@@ -3156,7 +3205,8 @@ with st.expander("🔧 Diagnostic des connexions"):
     for _n in SECRET_NAMES:
         st.write(f"- {_n} :", "✅ présent" if os.getenv(_n) else "❌ absent")
     st.write("Reconnaissance vocale Groq Whisper :", "✅ prête" if groq_client else "❌ non configurée (GROQ_API_KEY ou clé LLM Groq requise)")
-    st.write("Modèle STT :", STT_MODEL)
+    st.write("Modèle STT actif / prioritaire :", STT_MODEL)
+    st.write("Modèles de secours configurés :", ", ".join(STT_FALLBACK_MODELS) or "Aucun")
     if SECRETS_ERROR:
         st.error(f"Lecture des Secrets impossible : {SECRETS_ERROR}")
     st.write("Modèle :", MODEL_CHAT, "| Collection :", COLLECTION, "| Vecteurs :", services["points"],
@@ -3177,7 +3227,4 @@ with st.expander("🔧 Diagnostic des connexions"):
 st.markdown('<div class="disclaimer">AgriChat Sénégal AI • Prototype de démonstration • '
             'Les conseils techniques doivent être vérifiés auprès des services compétents.</div>',
             unsafe_allow_html=True)
-
-
-
 
