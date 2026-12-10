@@ -4089,21 +4089,29 @@ with main:
                       <div class="bot-main"><div class="typing-bubble"><i></i><i></i><i></i></div></div></div>
                     """, unsafe_allow_html=True)
 
-            # Commande vocale hors du formulaire (st.audio_input ne fonctionne pas dans st.form).
-            # L'import et le chargement de Whosper sont différés jusqu'au premier enregistrement.
+            # Commande vocale hors du formulaire : enregistrement, puis action explicite.
+            # Aucun chargement de Whosper ne démarre tant que l'utilisateur ne clique pas.
             fichier_vocal = st.audio_input(
                 "🎙️ Parler à Ndiaga",
                 key="voice_input",
                 help="Enregistrez votre question en wolof, français ou anglais."
             )
 
-            if fichier_vocal is not None:
+            audio_disponible = fichier_vocal is not None and bool(fichier_vocal.getvalue())
+            if audio_disponible:
+                st.caption("Votre enregistrement est prêt. Écoutez-le, puis cliquez sur le bouton ci-dessous.")
+
+            if st.button(
+                "🎙️ Transcrire et envoyer",
+                key="transcribe_and_send_voice",
+                type="primary",
+                use_container_width=True,
+                disabled=not audio_disponible,
+            ):
                 empreinte = hashlib.sha256(fichier_vocal.getvalue()).hexdigest()
-
-                if empreinte != st.session_state.voice_last_hash:
-                    # Empêche le double traitement pendant les reruns Streamlit.
-                    st.session_state.voice_last_hash = empreinte
-
+                if empreinte == st.session_state.voice_last_hash:
+                    st.info("Cet enregistrement a déjà été envoyé. Enregistrez une nouvelle question pour continuer.")
+                else:
                     try:
                         with st.spinner(
                             "🎧 Ndiaga charge Whosper et transcrit votre question. "
@@ -4111,26 +4119,23 @@ with main:
                         ):
                             texte_vocal = transcrire_audio(fichier_vocal)
 
-                        if texte_vocal:
+                        if texte_vocal and texte_vocal.strip():
+                            texte_vocal = texte_vocal.strip()
+                            st.session_state.voice_last_hash = empreinte
                             st.session_state.pending_prompt = texte_vocal
-                            st.success(f"Question reconnue : {texte_vocal}")
+                            st.success("Transcription réussie. Ndiaga prépare maintenant sa réponse.")
+                            st.markdown(f"**Question reconnue :** {html.escape(texte_vocal)}")
                             st.rerun()
                         else:
-                            st.session_state.voice_last_hash = None
                             st.warning(
-                                "Aucune parole détectée. Réessayez dans un environnement calme."
+                                "Aucune parole n'a été reconnue. Réessayez en parlant clairement, "
+                                "puis cliquez de nouveau sur « Transcrire et envoyer »."
                             )
-
                     except Exception as exc:
-                        # Autorise une nouvelle tentative avec le même enregistrement après correction.
-                        st.session_state.voice_last_hash = None
-                        st.error(
-                            f"Erreur de transcription : {type(exc).__name__}: {exc}"
-                        )
+                        st.error(f"Erreur de transcription : {type(exc).__name__}: {exc}")
                         st.info(
-                            "Le chatbot texte et le moteur RAG restent disponibles. "
-                            "La voix dépend de l'installation de transcrit.py, "
-                            "de PyTorch/Transformers/PEFT et de la mémoire du serveur."
+                            "Le chatbot texte reste disponible. Si l'erreur concerne le chargement "
+                            "de Whosper, vérifiez les dépendances, l'accès Hugging Face et la mémoire du serveur."
                         )
 
             with st.form("chat_composer", clear_on_submit=True, border=False):
