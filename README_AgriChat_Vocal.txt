@@ -1,35 +1,38 @@
-AGRICHAT SENEGAL AI — VERSION VOCALE CORRIGEE
+AGRICHAT SENEGAL AI - TRANSCRIPTION VOCALE SANS GROQ WHISPER
 
-Fichiers :
-- agrichat_senegal_voice_professional.py : application Streamlit complete.
-- requirements_agrichat_voice.txt : dependances Python.
+Cette version conserve Streamlit, le chatbot, le pipeline RAG, Qdrant, BGE-M3,
+la météo, les pages et la synthèse vocale du navigateur.
 
-Installation dans le terminal VS Code :
-  python -m pip install -r requirements_agrichat_voice.txt
+CHANGEMENT PRINCIPAL
+- La transcription entrante utilise désormais OpenAI Audio Transcriptions.
+- Modèle par défaut : gpt-transcribe.
+- Les restrictions de modèles Whisper de l'organisation Groq ne s'appliquent plus.
+- Groq reste une option manuelle via STT_PROVIDER=groq, mais nécessite un modèle autorisé.
+- La sortie vocale du chatbot reste assurée par Web Speech API du navigateur.
 
-Lancement :
-  streamlit run agrichat_senegal_voice_professional.py
+CONFIGURATION
+Dans .streamlit/secrets.toml, ajoutez votre propre clé API OpenAI :
 
-Secrets Streamlit (.streamlit/secrets.toml) :
-  GROQ_API_KEY = "VOTRE_CLE_GROQ"
-  QDRANT_URL = "VOTRE_URL_QDRANT"
-  QDRANT_API_KEY = "VOTRE_CLE_QDRANT"
-  EMBED_API_KEY = "VOTRE_CLE_EMBEDDINGS"
-  LLM_API_KEY = "VOTRE_CLE_LLM"
+OPENAI_API_KEY = "VOTRE_CLE_API_OPENAI"
+STT_PROVIDER = "openai"
+OPENAI_STT_MODEL = "gpt-transcribe"
 
-La transcription essaie d'abord whisper-large-v3 (multilingue). Le modele
-whisper-large-v3-turbo n'est plus impose. Si l'organisation Groq bloque aussi
-whisper-large-v3, l'administrateur doit l'autoriser dans :
-https://console.groq.com/settings/limits
+Ne partagez jamais votre clé API et ne la publiez pas sur GitHub.
+La clé Groq du chatbot n'est pas une clé OpenAI et ne peut pas être réutilisée ici.
 
-Pour utiliser un autre modele autorise, ajouter dans les secrets :
-  GROQ_STT_MODEL = "nom-du-modele-autorise"
+INSTALLATION
+python -m pip install -r requirements_agrichat_voice.txt
 
-Pour definir des modeles de secours supplementaires, separer les noms par des
-virgules dans GROQ_STT_FALLBACK_MODELS. N'ajoutez que des modeles autorises
-par votre organisation Groq.
+LANCEMENT
+streamlit run agrichat_senegal_voice_professional.py
 
-Conserver le dossier assets/ et le fichier .streamlit/secrets.toml de votre
-projet existant a cote du script. Les composants Streamlit, le pipeline RAG,
-Qdrant, BGE-M3, le LLM et la sortie vocale du navigateur sont conserves.
-Aucun Chainlit ni Orpheus n'est utilise.
+NOTES
+- La transcription OpenAI est une API payante selon la durée audio et les tarifs en vigueur.
+- Les fichiers audio doivent respecter la limite de 25 Mo.
+- Le français et l'anglais sont à tester avec vos propres enregistrements.
+- La qualité de transcription du wolof n'est pas garantie ; vérifiez les transcriptions.
+- Aucun test audio réel n'est possible sans votre clé API et un enregistrement.
+- Ne pas confondre la clé OPENAI_API_KEY (transcription) avec LLM_API_KEY (chatbot).
+
+Pour revenir à Groq, définissez STT_PROVIDER="groq" et configurez GROQ_API_KEY,
+GROQ_STT_MODEL et les permissions nécessaires dans votre organisation Groq.
