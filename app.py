@@ -1895,4 +1895,3 @@ with st.expander("🔧 Diagnostic des connexions"):
 st.markdown('<div class="disclaimer">AgriChat Sénégal AI • Prototype de démonstration • '
             'Les conseils techniques doivent être vérifiés auprès des services compétents.</div>',
             unsafe_allow_html=True)
-
