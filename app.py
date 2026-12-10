@@ -3232,321 +3232,743 @@
 # AGRICHAT SÉNÉGAL — STREAMLIT + LANGGRAPH + OLLAMA (Version Pro)
 # Assistant agricole national | gemma4:e4b + bge-m3 | Qdrant
 # ============================================================
-import os, sys, time, subprocess, requests
-from getpass import getpass
+import os, re, json, uuid, html, textwrap
+from datetime import datetime
+import streamlit as st
+import requests
+from groq import Groq
 
-print("📦 Installation des dépendances...")
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "streamlit", "langchain",
-    "langchain-core", "langchain-ollama", "langchain-qdrant", "langgraph",
-    "qdrant-client", "pypdf", "requests", "groq"], check=True)
-print("✅ Dépendances installées.")
+st.set_page_config(page_title="AgriChat Sénégal | Ndiaga", page_icon="🌱",
+                   layout="wide", initial_sidebar_state="expanded")
 
-NOM_APP = "AgriChat Sénégal"
+NOM_PROJET = "AgriChat Sénégal"
+NOM_ASSISTANT = "Ndiaga"
+INSTITUTION = "Ministère de l’Agriculture, de la Souveraineté alimentaire et de l’Élevage"
+def lire_configuration(nom, valeur_defaut=""):
+    """Lit une variable d'environnement ou un secret Streamlit Cloud."""
+    valeur = os.environ.get(nom, "").strip()
+    if valeur:
+        return valeur
+    try:
+        valeur = str(st.secrets.get(nom, valeur_defaut)).strip()
+    except Exception:
+        valeur = str(valeur_defaut).strip()
+    return valeur
+
+OLLAMA_URL = lire_configuration("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 MODELE_CHAT = "gemma4:e4b"
 MODELE_EMBED = "bge-m3"
-QDRANT_COLLECTION = "Agrichat"
-OLLAMA_BASE_URL = "http://127.0.0.1:11434"
-os.environ["OLLAMA_BASE_URL"] = OLLAMA_BASE_URL
+COLLECTION = "Agrichat"
+K = 4
+QDRANT_URL = lire_configuration("QDRANT_URL")
+QDRANT_API_KEY = lire_configuration("QDRANT_API_KEY")
 
-QDRANT_URL = os.environ.get("QDRANT_URL", "").strip()
-QDRANT_API_KEY = os.environ.get("QDRANT_API_KEY", "").strip()
-if not QDRANT_URL:
-    QDRANT_URL = input("URL de ton cluster Qdrant : ").strip()
-if not QDRANT_API_KEY:
-    QDRANT_API_KEY = getpass("Clé API Qdrant (saisie masquée) : ").strip()
-os.environ["QDRANT_URL"] = QDRANT_URL
-os.environ["QDRANT_API_KEY"] = QDRANT_API_KEY
+# ============================================================
+# VOIX — RECONNAISSANCE VOCALE WHISPER (Groq)
+# Lecture vocale : SpeechSynthesis dans le navigateur.
+# Aucun appel à Orpheus ou audio.speech.create.
+# ============================================================
+GROQ_API_KEY = lire_configuration("GROQ_API_KEY")
 
-# Clé Groq facultative pour Whisper (entrée vocale).
-# Dans Colab, ajoute GROQ_API_KEY dans Secrets (icône clé), ou saisis-la ici.
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
-if not GROQ_API_KEY:
+groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+MODELE_STT_VOIX = "whisper-large-v3-turbo"
+
+def transcrire_audio(fichier_audio):
+    """Transcrit un enregistrement Streamlit avec Whisper."""
+    if groq_client is None:
+        raise RuntimeError("GROQ_API_KEY absente. Configure-la dans les secrets.")
+    if fichier_audio is None:
+        return ""
+    audio_bytes = fichier_audio.getvalue()
+    if not audio_bytes:
+        return ""
+
+    mime_type = getattr(fichier_audio, "type", None) or "audio/wav"
+    extension = "wav"
+    if "webm" in mime_type:
+        extension = "webm"
+    elif "mp4" in mime_type or "m4a" in mime_type:
+        extension = "m4a"
+    elif "mpeg" in mime_type or "mp3" in mime_type:
+        extension = "mp3"
+
+    resultat = groq_client.audio.transcriptions.create(
+        file=(f"question.{extension}", audio_bytes, mime_type),
+        model=MODELE_STT_VOIX,
+        response_format="text",
+        prompt=(
+            "Contexte agricole sénégalais : arachide, mil, maïs, riz, niébé, "
+            "semences, irrigation, engrais, sols, ravageurs et pluviométrie. "
+            "Transcrire fidèlement la langue réellement parlée."
+        )
+    )
+    if isinstance(resultat, str):
+        return resultat.strip()
+    return (getattr(resultat, "text", "") or "").strip()
+
+
+# ============================================================
+# ROBOT SVG (yeux qui clignotent + stéthoscope)
+# ============================================================
+ROBOT_SVG = """
+<svg viewBox="0 0 240 300" xmlns="http://www.w3.org/2000/svg" class="robot-svg">
+ <defs>
+  <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdf4"/><stop offset="1" stop-color="#86efac"/></linearGradient>
+  <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcfce7"/><stop offset="1" stop-color="#4ade80"/></linearGradient>
+  <linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#166534"/><stop offset="1" stop-color="#052e16"/></linearGradient>
+  <filter id="eyeGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ </defs>
+ <ellipse cx="120" cy="290" rx="70" ry="8" fill="#123b25" opacity=".15"/>
+ <g class="float">
+  <line x1="120" y1="18" x2="120" y2="40" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="120" cy="14" r="8" fill="#22c55e" class="pulse"/>
+  <!-- casque -->
+  <rect x="34" y="78" width="16" height="44" rx="8" fill="#15803d"/>
+  <rect x="190" y="78" width="16" height="44" rx="8" fill="#15803d"/>
+  <path d="M42 80 Q120 -5 198 80" fill="none" stroke="#15803d" stroke-width="6"/>
+  <!-- tête -->
+  <rect x="46" y="40" width="148" height="110" rx="48" fill="url(#gh)" stroke="#86c99a" stroke-width="2"/>
+  <rect x="62" y="58" width="116" height="74" rx="34" fill="url(#gv)"/>
+  <!-- yeux -->
+  <ellipse class="eye" cx="96" cy="92" rx="14" ry="16" fill="#d9f99d" filter="url(#eyeGlow)"/>
+  <ellipse class="eye" cx="144" cy="92" rx="14" ry="16" fill="#d9f99d" filter="url(#eyeGlow)"/>
+  <circle cx="100" cy="86" r="4" fill="#fff"/><circle cx="148" cy="86" r="4" fill="#fff"/>
+  <path d="M104 116 Q120 128 136 116" fill="none" stroke="#bef264" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="72" cy="112" r="6" fill="#f9a8d4" opacity=".55"/><circle cx="168" cy="112" r="6" fill="#f9a8d4" opacity=".55"/>
+  <!-- corps (blouse) -->
+  <path d="M64 168 Q120 150 176 168 L186 270 Q120 285 54 270 Z" fill="url(#gb)" stroke="#86c99a" stroke-width="2"/>
+  <path d="M104 160 L120 200 L136 160" fill="#15803d"/>
+  <rect x="140" y="222" width="26" height="22" rx="4" fill="#fff" stroke="#86c99a"/>
+  <path d="M146 233 h14 M153 226 v14" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+  <!-- décoration végétale -->
+  <path d="M84 160 C70 210 92 240 112 232 C130 226 134 206 124 192" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+  <path d="M156 160 C170 200 150 228 130 224" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="118" cy="236" r="13" fill="#94a3b8" stroke="#334155" stroke-width="4"/>
+  <circle cx="118" cy="236" r="5" fill="#e2e8f0"/>
+  <!-- bras -->
+  <rect x="30" y="178" width="28" height="70" rx="14" fill="url(#gb)" stroke="#86c99a" stroke-width="2"/>
+  <g class="wave"><rect x="182" y="170" width="28" height="64" rx="14" fill="url(#gb)" stroke="#86c99a" stroke-width="2"/>
+  <circle cx="196" cy="168" r="13" fill="#e8f1fb" stroke="#86c99a" stroke-width="2"/></g>
+ </g>
+</svg>
+"""
+
+MINI_SVG = """
+<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+ <circle cx="30" cy="30" r="30" fill="#dbeafe"/>
+ <rect x="10" y="12" width="40" height="34" rx="14" fill="#fff" stroke="#15803d" stroke-width="2"/>
+ <rect x="15" y="18" width="30" height="21" rx="9" fill="#123b25"/>
+ <ellipse class="eye" cx="24" cy="28" rx="3.5" ry="4.5" fill="#bef264"/>
+ <ellipse class="eye" cx="36" cy="28" rx="3.5" ry="4.5" fill="#bef264"/>
+ <path d="M26 34 Q30 37 34 34" stroke="#bef264" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+ <path d="M14 50 Q30 42 46 50" stroke="#475569" stroke-width="2.5" fill="none"/>
+</svg>
+"""
+
+LEAF_SVG = """
+<svg viewBox="0 0 48 48" width="46" height="46" xmlns="http://www.w3.org/2000/svg">
+ <circle cx="24" cy="24" r="22" fill="#dcfce7"/>
+ <path d="M10 31C10 16 22 8 38 9C38 25 29 38 15 36" fill="#15803d"/>
+ <path d="M13 36C20 27 26 21 35 14" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+</svg>
+"""
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] { display:none !important; }
+header[data-testid="stHeader"] { background: transparent; }
+.stApp { background: linear-gradient(160deg,#edf8ee 0%,#f7fcf5 45%,#e8f5e9 100%); color:#123b25; }
+.block-container { padding-top: 1.2rem; padding-bottom: 5rem; max-width: 1180px; }
+[data-testid="stSidebar"] { background: linear-gradient(180deg,#064e2b,#07532f 60%,#06351f); }
+[data-testid="stSidebar"] * { color:#fff !important; }
+[data-testid="stSidebar"] .stButton>button { background:transparent; border:0; text-align:left; justify-content:flex-start;
+   box-shadow:none; border-radius:10px; padding:.65rem .9rem; font-weight:600; }
+[data-testid="stSidebar"] .stButton>button:hover { background:rgba(255,255,255,.14); }
+[data-testid="stSidebar"] .stButton>button[kind="primary"] { background:#15803d; }
+
+.brand { display:flex; align-items:center; gap:12px; }
+.brand b { font-size:26px; font-weight:800; letter-spacing:-.5px; }
+.brand b span { color:#bef264; }
+.brand small { display:block; font-size:12px; opacity:.85; font-weight:500; }
+
+.hero { background: linear-gradient(120deg,#064e2b,#15803d 60%,#65a30d); color:#fff; border-radius:22px;
+   padding:22px 26px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+   box-shadow:0 14px 34px rgba(11,42,107,.25); margin-bottom:16px; flex-wrap:wrap; }
+.hero .brand b { color:#fff; font-size:32px; } .hero .brand b span{color:#d9f99d;}
+.hero-identity { display:flex; align-items:center; gap:18px; min-width:0; }
+.hero-robot { width:150px; height:176px; flex:0 0 150px; display:flex; align-items:center; justify-content:center; }
+.hero-robot .robot-svg { width:100%; height:100%; max-width:none; filter:drop-shadow(0 9px 12px rgba(0,0,0,.22)); }
+.hero-title { min-width:0; }
+.hero-title strong { display:block; color:#fff; font-size:clamp(23px,3vw,35px); font-weight:900; letter-spacing:.4px; line-height:1.15; }
+.hero-title small { display:block; color:#dcfce7; font-size:14px; font-weight:600; margin-top:9px; }
+.hero-robot .eye { animation: blink 3.1s infinite; }
+@media (max-width:900px) { .hero-identity { gap:10px; } .hero-robot { width:118px; height:140px; flex-basis:118px; } .hero-title strong { font-size:23px; } .hero-title small { font-size:12px; } }
+.badge-on { background:#dcfce7; color:#166534; padding:7px 14px; border-radius:99px; font-weight:700; font-size:13px; }
+.badge-off { background:#fee2e2; color:#991b1b; padding:7px 14px; border-radius:99px; font-weight:700; font-size:13px; }
+.dot-on{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:6px;animation:pulse 1.6s infinite}
+
+.chips { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:18px; }
+.chip { background:#fff; border:1px solid #dbe7f5; border-radius:16px; padding:14px 8px; text-align:center;
+   font-weight:600; font-size:13px; color:#064e2b; box-shadow:0 6px 16px rgba(11,42,107,.07); transition:.2s; }
+.chip:hover { transform:translateY(-3px); box-shadow:0 12px 24px rgba(11,42,107,.14); }
+.chip i { font-style:normal; display:block; font-size:26px; margin-bottom:4px; }
+
+.stage { display:grid; grid-template-columns: 300px 1fr; gap:26px; align-items:center;
+   background:rgba(255,255,255,.65); border:1px solid #d6e5f7; border-radius:24px; padding:22px;
+   box-shadow:0 10px 30px rgba(11,42,107,.08); margin-bottom:14px; }
+.robot-svg { width:100%; max-width:280px; margin:auto; display:block; }
+.eye { animation: blink 4s infinite; transform-box: fill-box; transform-origin:center; }
+.float { animation: float 3.5s ease-in-out infinite; }
+.wave { animation: wave 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin:50% 85%; }
+.pulse { animation: pulse 1.4s infinite; }
+@keyframes blink { 0%,90%,100%{transform:scaleY(1)} 94%{transform:scaleY(.08)} }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+@keyframes wave { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-14deg)} }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+.bubble-bot { background:#e3efff; border:1px solid #c9ddf7; padding:16px 18px; border-radius:6px 20px 20px 20px;
+   color:#064e2b; font-size:16px; line-height:1.5; margin-bottom:12px; animation:pop .5s ease; }
+.ask { font-weight:700; color:#064e2b; margin:14px 0 8px; }
+@keyframes pop { from{opacity:0;transform:translateY(8px) scale(.97)} to{opacity:1;transform:none} }
+
+/* boutons d'action (cartes) */
+.main .stButton>button { background:#fff; color:#064e2b; border:1px solid #c9ddf7; border-radius:14px; font-weight:600;
+   padding:.8rem 1rem; width:100%; justify-content:flex-start; box-shadow:0 4px 12px rgba(11,42,107,.07); transition:.2s; }
+.main .stButton>button:hover { border-color:#15803d; color:#15803d; transform:translateY(-2px); box-shadow:0 10px 20px rgba(29,78,216,.18); }
+.main .stButton>button[kind="primary"] { background:linear-gradient(120deg,#15803d,#65a30d); color:#fff; border:0; justify-content:center; }
+
+.trust { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; background:linear-gradient(120deg,#064e2b,#15803d);
+   color:#fff; border-radius:18px; padding:16px 20px; margin-top:16px; font-weight:600; }
+.trust div { text-align:center; }
+
+/* chat */
+.chat-head { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid #d6e5f7; border-radius:18px;
+   padding:12px 16px; margin-bottom:12px; box-shadow:0 6px 18px rgba(11,42,107,.07); }
+.av { width:44px; height:44px; flex:none; } .av svg{width:100%;height:100%}
+.row { display:flex; gap:10px; margin:10px 0; align-items:flex-end; animation:pop .35s ease; }
+.row.user { justify-content:flex-end; }
+.msg { max-width:78%; padding:12px 16px; line-height:1.5; font-size:15px; box-shadow:0 2px 8px rgba(11,42,107,.08); word-wrap:break-word; }
+.msg.bot { background:#fff; border:1px solid #dbe7f5; border-radius:18px 18px 18px 4px; color:#123b25; }
+.msg.user { background:#dcfce7; border-radius:18px 18px 4px 18px; color:#123b25; }
+.msg time { display:block; font-size:10px; color:#6b7f99; text-align:right; margin-top:4px; }
+.typing { display:inline-flex; gap:5px; padding:6px 2px; }
+.typing span { width:9px; height:9px; border-radius:50%; background:#8aa4c8; animation:bounce 1.2s infinite; }
+.typing span:nth-child(2){animation-delay:.18s} .typing span:nth-child(3){animation-delay:.36s}
+@keyframes bounce { 0%,60%,100%{transform:translateY(0);opacity:.5} 30%{transform:translateY(-7px);opacity:1} }
+
+.card { background:#fff; border:1px solid #dbe7f5; border-radius:16px; padding:18px; box-shadow:0 6px 16px rgba(11,42,107,.06); }
+.footer { text-align:center; color:#64748b; font-size:12px; padding:22px 0 6px; }
+
+/* barre mobile / hamburger : cachée sur ordinateur */
+.st-key-topbar, .st-key-mobilenav { display:none; }
+
+/* ----- TABLETTE ET TÉLÉPHONE ----- */
+@media (max-width: 900px) {
+  [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"] { display:none !important; }
+  .st-key-topbar { display:block; background:linear-gradient(120deg,#064e2b,#15803d); border-radius:16px; padding:8px 10px; margin-bottom:12px; }
+  .st-key-topbar [data-testid="stHorizontalBlock"] { flex-direction:row !important; flex-wrap:nowrap !important; align-items:center; gap:8px; }
+  .st-key-topbar [data-testid="stColumn"] { min-width:0 !important; }
+  .st-key-topbar .stButton>button { background:rgba(255,255,255,.15) !important; color:#fff !important; border:0 !important;
+     font-size:24px; width:48px; justify-content:center; padding:.2rem; box-shadow:none; }
+  .st-key-topbar .brand { color:#fff; } .st-key-topbar .brand b{font-size:22px} .st-key-topbar .brand b span{color:#d9f99d}
+  .st-key-mobilenav { display:block; background:#064e2b; border-radius:16px; padding:8px; margin-bottom:12px; }
+  .st-key-mobilenav .stButton>button { background:transparent; color:#fff; border:0; box-shadow:none; }
+  .st-key-mobilenav .stButton>button:hover { background:rgba(255,255,255,.15); color:#fff; }
+  .hero { display:none; }
+  .chips { grid-template-columns:repeat(3,1fr); }
+  .stage { grid-template-columns:1fr; text-align:center; padding:16px; }
+  .robot-svg { max-width:190px; }
+  .bubble-bot { text-align:left; }
+  .msg { max-width:88%; }
+  .block-container { padding-left:.8rem; padding-right:.8rem; }
+}
+@media (max-width: 560px) {
+  .chips { grid-template-columns:repeat(2,1fr); }
+  .trust { grid-template-columns:1fr; }
+}
+</style>
+"""
+st.markdown(CSS, unsafe_allow_html=True)
+
+import streamlit.components.v1 as components
+components.html("<script>try{const d=window.parent.document;d.documentElement.setAttribute('translate','no');d.documentElement.classList.add('notranslate');d.documentElement.lang='fr';if(!d.querySelector('meta[name=google]')){const m=d.createElement('meta');m.name='google';m.content='notranslate';d.head.appendChild(m);}}catch(e){}</script>", height=0)
+
+def afficher_html(contenu):
+    contenu = textwrap.dedent(contenu).strip()
+    st.markdown(contenu, unsafe_allow_html=True)
+
+def fmt(texte):
+    t = html.escape(texte)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return t.replace("\n", "<br>")
+
+# ============================================================
+# SERVICES (mis en cache : initialisés une seule fois)
+# ============================================================
+def verifier_ollama():
     try:
-        from google.colab import userdata
-        GROQ_API_KEY = (userdata.get("GROQ_API_KEY") or "").strip()
-    except Exception:
-        pass
-if not GROQ_API_KEY:
-    GROQ_API_KEY = getpass("Clé API Groq (facultatif, Entrée pour ignorer) : ").strip()
-if GROQ_API_KEY:
-    os.environ["GROQ_API_KEY"] = GROQ_API_KEY
-    print("✅ Clé Groq configurée pour Whisper.")
-else:
-    print("ℹ️ GROQ_API_KEY absente : le microphone vocal sera désactivé.")
-
-
-# ---------------- OLLAMA ----------------
-print("\n🦙 Vérification d'Ollama...")
-try:
-    requests.get(OLLAMA_BASE_URL + "/api/tags", timeout=3)
-    print("✅ Ollama est déjà démarré.")
-except Exception:
-    print("Démarrage d'Ollama...")
-    try:
-        subprocess.run(["bash", "-lc", "apt-get update -qq && apt-get install -y -qq zstd pciutils lshw && curl -fsSL https://ollama.com/install.sh | sh"], check=True)
+        r = requests.get(OLLAMA_URL + "/api/tags", timeout=5)
+        r.raise_for_status()
+        noms = [m.get("name", "") for m in r.json().get("models", [])]
+        ok = lambda m: any(n == m or n.startswith(m + ":") for n in noms)
+        return True, ok(MODELE_CHAT), ok(MODELE_EMBED), noms
     except Exception as e:
-        print("Installation Ollama :", str(e))
-    OLLAMA_PROCESS = subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(30):
-        try:
-            requests.get(OLLAMA_BASE_URL + "/api/tags", timeout=3)
-            print("✅ Serveur Ollama démarré.")
-            break
-        except Exception:
-            time.sleep(2)
-    else:
-        raise RuntimeError("Impossible de démarrer Ollama.")
+        return False, False, False, str(e)
 
-def modeles_ollama():
-    r = requests.get(OLLAMA_BASE_URL + "/api/tags", timeout=20)
-    r.raise_for_status()
-    return [m.get("name", "") for m in r.json().get("models", [])]
+@st.cache_resource(show_spinner="Démarrage du moteur IA...")
+def initialiser_services():
+    S = dict(AGENT=None, VECTORSTORE=None, OLLAMA_OK=False, GEMMA_OK=False, BGE_OK=False, QDRANT_OK=False,
+             AGENT_OK=False, POINTS=0, OLLAMA_ERREUR=None, QDRANT_ERREUR=None, AGENT_ERREUR=None)
+    LLM = None
+    try:
+        o, g, b, modeles = verifier_ollama()
+        S.update(OLLAMA_OK=o, GEMMA_OK=g, BGE_OK=b)
+        if not o: raise RuntimeError("Serveur Ollama indisponible.")
+        if not g: raise RuntimeError(f"Modèle {MODELE_CHAT} absent. Modèles : {modeles}")
+        if not b: raise RuntimeError(f"Modèle {MODELE_EMBED} absent. Modèles : {modeles}")
+    except Exception as e:
+        S["OLLAMA_ERREUR"] = str(e)
 
-modeles = modeles_ollama()
-for modele in [MODELE_CHAT, MODELE_EMBED]:
-    if not any(n == modele or n.startswith(modele + ":") for n in modeles):
-        print(f"⬇️ Téléchargement de {modele}...")
-        subprocess.run(["ollama", "pull", modele], check=True)
-print("✅ Modèles Ollama disponibles :", modeles_ollama())
+    try:
+        from qdrant_client import QdrantClient
+        from langchain_ollama import OllamaEmbeddings
+        from langchain_qdrant import QdrantVectorStore
+        if not QDRANT_URL or not QDRANT_API_KEY:
+            raise RuntimeError("URL ou clé API Qdrant manquante.")
+        client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY, timeout=30, check_compatibility=False)
+        cols = [c.name for c in client.get_collections().collections]
+        if COLLECTION not in cols:
+            raise RuntimeError(f"La collection {COLLECTION} n'existe pas. Collections : {cols}")
+        S["POINTS"] = client.get_collection(COLLECTION).points_count or 0
+        emb = OllamaEmbeddings(model=MODELE_EMBED, base_url=OLLAMA_URL)
+        S["VECTORSTORE"] = QdrantVectorStore.from_existing_collection(
+            embedding=emb, collection_name=COLLECTION, url=QDRANT_URL, api_key=QDRANT_API_KEY)
+        S["QDRANT_OK"] = True
+    except Exception as e:
+        S["QDRANT_ERREUR"] = str(e)
 
-print(subprocess.run("nvidia-smi -L || echo '⚠️ AUCUN GPU : active GPU T4 (Exécution > Modifier le type)'",
-                     shell=True, capture_output=True, text=True).stdout)
-print("🔥 Préchargement des modèles en mémoire (1 à 3 minutes la première fois)...")
-try:
-    requests.post(OLLAMA_BASE_URL + "/api/generate", timeout=900,
-                  json={"model": MODELE_CHAT, "prompt": "OK", "stream": False,
-                        "keep_alive": "60m", "options": {"num_predict": 5}})
-    requests.post(OLLAMA_BASE_URL + "/api/embed", timeout=300,
-                  json={"model": MODELE_EMBED, "input": "test", "keep_alive": "60m"})
-    print("✅ Modèles chargés en mémoire.")
-except Exception as e:
-    print("⚠️ Préchargement :", e)
+    try:
+        if not (S["OLLAMA_OK"] and S["GEMMA_OK"]): raise RuntimeError("Gemma ne peut pas être testé.")
+        from langchain_ollama import ChatOllama
+        LLM = ChatOllama(model=MODELE_CHAT, base_url=OLLAMA_URL, temperature=0, keep_alive="60m")
+    except Exception as e:
+        S["OLLAMA_ERREUR"] = str(e); LLM = None
+
+    try:
+        if not S["QDRANT_OK"]: raise RuntimeError("Qdrant n'est pas disponible.")
+        if LLM is None: raise RuntimeError("Le modèle Gemma n'est pas disponible.")
+        from langchain.tools import tool
+        from langchain.agents import create_agent
+        from langgraph.checkpoint.memory import InMemorySaver
+        VS = S["VECTORSTORE"]
+
+        @tool
+        def chercher_documents(question: str) -> str:
+            """Recherche dans la base documentaire agricole les informations utiles sur les cultures, semences, sols, ravageurs, météo, marchés et accompagnement agricole au Sénégal."""
+            docs = VS.similarity_search(question, k=K)
+            if not docs: return "Aucun document pertinent trouvé."
+            return "\n\n".join(f"DOCUMENT {i}\n{d.page_content}" for i, d in enumerate(docs, 1))
+
+        @tool
+        def date_heure_actuelles() -> str:
+            """Donne la date et l'heure actuelles."""
+            from zoneinfo import ZoneInfo
+            return datetime.now(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M au Sénégal")
+
+        @tool
+        def transmettre_conseiller(nom: str, telephone: str, motif: str) -> str:
+            """Enregistre localement une demande de rappel par un conseiller agricole. Aucun SMS ou appel automatique n’est envoyé."""
+            enregistrer_demande(nom, telephone, motif)
+            return "Votre demande a été enregistrée localement. Un responsable devra consulter le registre des demandes."
+
+        system_prompt = f"""
+Tu es Ndiaga, l’assistant intelligent d’AgriChat Sénégal, destiné à faciliter l’accès des producteurs aux informations agricoles au Sénégal.
+
+TES MISSIONS :
+- Accueillir et accompagner les producteurs avec politesse.
+- Répondre aux questions sur les cultures, semences, sols, fertilisation, ravageurs, irrigation et pratiques agricoles.
+- Orienter vers les informations disponibles sur la météo, les prix des marchés et les aides agricoles.
+- Aider à formuler une demande de rappel par un conseiller agricole.
+
+RÈGLES IMPORTANTES :
+1. Pour toute information technique agricole, utilise chercher_documents.
+2. Ne fabrique jamais une dose, un prix, une date, une subvention ou une recommandation absente des documents.
+3. Si la base ne contient pas la réponse, indique clairement que l’information doit être confirmée auprès d’un service agricole ou d’un technicien.
+4. Ne recommande pas de dosage de pesticide sans informations fiables sur le produit, la culture et les consignes officielles.
+5. En cas d’intoxication ou d’exposition à un pesticide, recommande une prise en charge médicale urgente et ne donne pas de traitement improvisé.
+6. Une demande de rappel est seulement enregistrée localement : ne promets pas qu’un conseiller sera automatiquement averti.
+7. Réponds en français simple, clair et professionnel. Tu peux répondre dans la langue du producteur si tu en es capable.
+8. Ne prétends jamais que les prix ou la météo sont en temps réel si aucun service actualisé ne les fournit.
+"""
+        S["AGENT"] = create_agent(model=LLM, tools=[chercher_documents, date_heure_actuelles, transmettre_conseiller],
+                                  system_prompt=system_prompt, checkpointer=InMemorySaver())
+        S["AGENT_OK"] = True
+    except Exception as e:
+        S["AGENT_ERREUR"] = repr(e)
+    return S
+
+def enregistrer_demande(nom, telephone, motif):
+    d = {"date": datetime.now().isoformat(), "nom": nom, "telephone": telephone, "motif": motif}
+    chemin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demandes_conseillers_agricoles.jsonl")
+    with open(chemin, "a", encoding="utf-8") as f:
+        f.write(json.dumps(d, ensure_ascii=False) + "\n")
+
+S = initialiser_services()
+EN_LIGNE = S["OLLAMA_OK"] and S["GEMMA_OK"] and S["BGE_OK"] and S["QDRANT_OK"] and S["AGENT_OK"]
+if not EN_LIGNE:
+    st.cache_resource.clear()
 
 # ============================================================
-# APPLICATION STREAMLIT
+# ÉTAT ET NAVIGATION
 # ============================================================
-APP_CODE = '\nimport os, re, json, uuid, html, textwrap\nfrom datetime import datetime\nimport streamlit as st\nimport requests\nfrom groq import Groq\n\nst.set_page_config(page_title="AgriChat Sénégal | Ndiaga", page_icon="🌱",\n                   layout="wide", initial_sidebar_state="expanded")\n\nNOM_PROJET = "AgriChat Sénégal"\nNOM_ASSISTANT = "Ndiaga"\nINSTITUTION = "Ministère de l’Agriculture, de la Souveraineté alimentaire et de l’Élevage"\nOLLAMA_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")\nMODELE_CHAT = "gemma4:e4b"\nMODELE_EMBED = "bge-m3"\nCOLLECTION = "Agrichat"\nK = 4\nQDRANT_URL = os.environ.get("QDRANT_URL", "")\nQDRANT_API_KEY = os.environ.get("QDRANT_API_KEY", "")\n\n# ============================================================\n# VOIX — RECONNAISSANCE VOCALE WHISPER (Groq)\n# Lecture vocale : SpeechSynthesis dans le navigateur.\n# Aucun appel à Orpheus ou audio.speech.create.\n# ============================================================\ntry:\n    GROQ_API_KEY = (\n        os.environ.get("GROQ_API_KEY", "").strip()\n        or str(st.secrets.get("GROQ_API_KEY", "")).strip()\n    )\nexcept Exception:\n    GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()\n\ngroq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None\nMODELE_STT_VOIX = "whisper-large-v3-turbo"\n\ndef transcrire_audio(fichier_audio):\n    """Transcrit un enregistrement Streamlit avec Whisper."""\n    if groq_client is None:\n        raise RuntimeError("GROQ_API_KEY absente. Configure-la dans les secrets.")\n    if fichier_audio is None:\n        return ""\n    audio_bytes = fichier_audio.getvalue()\n    if not audio_bytes:\n        return ""\n\n    mime_type = getattr(fichier_audio, "type", None) or "audio/wav"\n    extension = "wav"\n    if "webm" in mime_type:\n        extension = "webm"\n    elif "mp4" in mime_type or "m4a" in mime_type:\n        extension = "m4a"\n    elif "mpeg" in mime_type or "mp3" in mime_type:\n        extension = "mp3"\n\n    resultat = groq_client.audio.transcriptions.create(\n        file=(f"question.{extension}", audio_bytes, mime_type),\n        model=MODELE_STT_VOIX,\n        response_format="text",\n        prompt=(\n            "Contexte agricole sénégalais : arachide, mil, maïs, riz, niébé, "\n            "semences, irrigation, engrais, sols, ravageurs et pluviométrie. "\n            "Transcrire fidèlement la langue réellement parlée."\n        )\n    )\n    if isinstance(resultat, str):\n        return resultat.strip()\n    return (getattr(resultat, "text", "") or "").strip()\n\n\n# ============================================================\n# ROBOT SVG (yeux qui clignotent + stéthoscope)\n# ============================================================\nROBOT_SVG = """\n<svg viewBox="0 0 240 300" xmlns="http://www.w3.org/2000/svg" class="robot-svg">\n <defs>\n  <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdf4"/><stop offset="1" stop-color="#86efac"/></linearGradient>\n  <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcfce7"/><stop offset="1" stop-color="#4ade80"/></linearGradient>\n  <linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#166534"/><stop offset="1" stop-color="#052e16"/></linearGradient>\n  <filter id="eyeGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>\n </defs>\n <ellipse cx="120" cy="290" rx="70" ry="8" fill="#123b25" opacity=".15"/>\n <g class="float">\n  <line x1="120" y1="18" x2="120" y2="40" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>\n  <circle cx="120" cy="14" r="8" fill="#22c55e" class="pulse"/>\n  <!-- casque -->\n  <rect x="34" y="78" width="16" height="44" rx="8" fill="#15803d"/>\n  <rect x="190" y="78" width="16" height="44" rx="8" fill="#15803d"/>\n  <path d="M42 80 Q120 -5 198 80" fill="none" stroke="#15803d" stroke-width="6"/>\n  <!-- tête -->\n  <rect x="46" y="40" width="148" height="110" rx="48" fill="url(#gh)" stroke="#86c99a" stroke-width="2"/>\n  <rect x="62" y="58" width="116" height="74" rx="34" fill="url(#gv)"/>\n  <!-- yeux -->\n  <ellipse class="eye" cx="96" cy="92" rx="14" ry="16" fill="#d9f99d" filter="url(#eyeGlow)"/>\n  <ellipse class="eye" cx="144" cy="92" rx="14" ry="16" fill="#d9f99d" filter="url(#eyeGlow)"/>\n  <circle cx="100" cy="86" r="4" fill="#fff"/><circle cx="148" cy="86" r="4" fill="#fff"/>\n  <path d="M104 116 Q120 128 136 116" fill="none" stroke="#bef264" stroke-width="4" stroke-linecap="round"/>\n  <circle cx="72" cy="112" r="6" fill="#f9a8d4" opacity=".55"/><circle cx="168" cy="112" r="6" fill="#f9a8d4" opacity=".55"/>\n  <!-- corps (blouse) -->\n  <path d="M64 168 Q120 150 176 168 L186 270 Q120 285 54 270 Z" fill="url(#gb)" stroke="#86c99a" stroke-width="2"/>\n  <path d="M104 160 L120 200 L136 160" fill="#15803d"/>\n  <rect x="140" y="222" width="26" height="22" rx="4" fill="#fff" stroke="#86c99a"/>\n  <path d="M146 233 h14 M153 226 v14" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>\n  <!-- décoration végétale -->\n  <path d="M84 160 C70 210 92 240 112 232 C130 226 134 206 124 192" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round"/>\n  <path d="M156 160 C170 200 150 228 130 224" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round"/>\n  <circle cx="118" cy="236" r="13" fill="#94a3b8" stroke="#334155" stroke-width="4"/>\n  <circle cx="118" cy="236" r="5" fill="#e2e8f0"/>\n  <!-- bras -->\n  <rect x="30" y="178" width="28" height="70" rx="14" fill="url(#gb)" stroke="#86c99a" stroke-width="2"/>\n  <g class="wave"><rect x="182" y="170" width="28" height="64" rx="14" fill="url(#gb)" stroke="#86c99a" stroke-width="2"/>\n  <circle cx="196" cy="168" r="13" fill="#e8f1fb" stroke="#86c99a" stroke-width="2"/></g>\n </g>\n</svg>\n"""\n\nMINI_SVG = """\n<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">\n <circle cx="30" cy="30" r="30" fill="#dbeafe"/>\n <rect x="10" y="12" width="40" height="34" rx="14" fill="#fff" stroke="#15803d" stroke-width="2"/>\n <rect x="15" y="18" width="30" height="21" rx="9" fill="#123b25"/>\n <ellipse class="eye" cx="24" cy="28" rx="3.5" ry="4.5" fill="#bef264"/>\n <ellipse class="eye" cx="36" cy="28" rx="3.5" ry="4.5" fill="#bef264"/>\n <path d="M26 34 Q30 37 34 34" stroke="#bef264" stroke-width="1.8" fill="none" stroke-linecap="round"/>\n <path d="M14 50 Q30 42 46 50" stroke="#475569" stroke-width="2.5" fill="none"/>\n</svg>\n"""\n\nLEAF_SVG = """\n<svg viewBox="0 0 48 48" width="46" height="46" xmlns="http://www.w3.org/2000/svg">\n <circle cx="24" cy="24" r="22" fill="#dcfce7"/>\n <path d="M10 31C10 16 22 8 38 9C38 25 29 38 15 36" fill="#15803d"/>\n <path d="M13 36C20 27 26 21 35 14" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/>\n</svg>\n"""\n\nCSS = """\n<style>\n@import url(\'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap\');\nhtml, body, [class*="css"] { font-family: \'Inter\', sans-serif; }\n#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] { display:none !important; }\nheader[data-testid="stHeader"] { background: transparent; }\n.stApp { background: linear-gradient(160deg,#edf8ee 0%,#f7fcf5 45%,#e8f5e9 100%); color:#123b25; }\n.block-container { padding-top: 1.2rem; padding-bottom: 5rem; max-width: 1180px; }\n[data-testid="stSidebar"] { background: linear-gradient(180deg,#064e2b,#07532f 60%,#06351f); }\n[data-testid="stSidebar"] * { color:#fff !important; }\n[data-testid="stSidebar"] .stButton>button { background:transparent; border:0; text-align:left; justify-content:flex-start;\n   box-shadow:none; border-radius:10px; padding:.65rem .9rem; font-weight:600; }\n[data-testid="stSidebar"] .stButton>button:hover { background:rgba(255,255,255,.14); }\n[data-testid="stSidebar"] .stButton>button[kind="primary"] { background:#15803d; }\n\n.brand { display:flex; align-items:center; gap:12px; }\n.brand b { font-size:26px; font-weight:800; letter-spacing:-.5px; }\n.brand b span { color:#bef264; }\n.brand small { display:block; font-size:12px; opacity:.85; font-weight:500; }\n\n.hero { background: linear-gradient(120deg,#064e2b,#15803d 60%,#65a30d); color:#fff; border-radius:22px;\n   padding:22px 26px; display:flex; align-items:center; justify-content:space-between; gap:16px;\n   box-shadow:0 14px 34px rgba(11,42,107,.25); margin-bottom:16px; flex-wrap:wrap; }\n.hero .brand b { color:#fff; font-size:32px; } .hero .brand b span{color:#d9f99d;}\n.hero-identity { display:flex; align-items:center; gap:18px; min-width:0; }\n.hero-robot { width:150px; height:176px; flex:0 0 150px; display:flex; align-items:center; justify-content:center; }\n.hero-robot .robot-svg { width:100%; height:100%; max-width:none; filter:drop-shadow(0 9px 12px rgba(0,0,0,.22)); }\n.hero-title { min-width:0; }\n.hero-title strong { display:block; color:#fff; font-size:clamp(23px,3vw,35px); font-weight:900; letter-spacing:.4px; line-height:1.15; }\n.hero-title small { display:block; color:#dcfce7; font-size:14px; font-weight:600; margin-top:9px; }\n.hero-robot .eye { animation: blink 3.1s infinite; }\n@media (max-width:900px) { .hero-identity { gap:10px; } .hero-robot { width:118px; height:140px; flex-basis:118px; } .hero-title strong { font-size:23px; } .hero-title small { font-size:12px; } }\n.badge-on { background:#dcfce7; color:#166534; padding:7px 14px; border-radius:99px; font-weight:700; font-size:13px; }\n.badge-off { background:#fee2e2; color:#991b1b; padding:7px 14px; border-radius:99px; font-weight:700; font-size:13px; }\n.dot-on{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:6px;animation:pulse 1.6s infinite}\n\n.chips { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:18px; }\n.chip { background:#fff; border:1px solid #dbe7f5; border-radius:16px; padding:14px 8px; text-align:center;\n   font-weight:600; font-size:13px; color:#064e2b; box-shadow:0 6px 16px rgba(11,42,107,.07); transition:.2s; }\n.chip:hover { transform:translateY(-3px); box-shadow:0 12px 24px rgba(11,42,107,.14); }\n.chip i { font-style:normal; display:block; font-size:26px; margin-bottom:4px; }\n\n.stage { display:grid; grid-template-columns: 300px 1fr; gap:26px; align-items:center;\n   background:rgba(255,255,255,.65); border:1px solid #d6e5f7; border-radius:24px; padding:22px;\n   box-shadow:0 10px 30px rgba(11,42,107,.08); margin-bottom:14px; }\n.robot-svg { width:100%; max-width:280px; margin:auto; display:block; }\n.eye { animation: blink 4s infinite; transform-box: fill-box; transform-origin:center; }\n.float { animation: float 3.5s ease-in-out infinite; }\n.wave { animation: wave 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin:50% 85%; }\n.pulse { animation: pulse 1.4s infinite; }\n@keyframes blink { 0%,90%,100%{transform:scaleY(1)} 94%{transform:scaleY(.08)} }\n@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }\n@keyframes wave { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-14deg)} }\n@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }\n\n.bubble-bot { background:#e3efff; border:1px solid #c9ddf7; padding:16px 18px; border-radius:6px 20px 20px 20px;\n   color:#064e2b; font-size:16px; line-height:1.5; margin-bottom:12px; animation:pop .5s ease; }\n.ask { font-weight:700; color:#064e2b; margin:14px 0 8px; }\n@keyframes pop { from{opacity:0;transform:translateY(8px) scale(.97)} to{opacity:1;transform:none} }\n\n/* boutons d\'action (cartes) */\n.main .stButton>button { background:#fff; color:#064e2b; border:1px solid #c9ddf7; border-radius:14px; font-weight:600;\n   padding:.8rem 1rem; width:100%; justify-content:flex-start; box-shadow:0 4px 12px rgba(11,42,107,.07); transition:.2s; }\n.main .stButton>button:hover { border-color:#15803d; color:#15803d; transform:translateY(-2px); box-shadow:0 10px 20px rgba(29,78,216,.18); }\n.main .stButton>button[kind="primary"] { background:linear-gradient(120deg,#15803d,#65a30d); color:#fff; border:0; justify-content:center; }\n\n.trust { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; background:linear-gradient(120deg,#064e2b,#15803d);\n   color:#fff; border-radius:18px; padding:16px 20px; margin-top:16px; font-weight:600; }\n.trust div { text-align:center; }\n\n/* chat */\n.chat-head { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid #d6e5f7; border-radius:18px;\n   padding:12px 16px; margin-bottom:12px; box-shadow:0 6px 18px rgba(11,42,107,.07); }\n.av { width:44px; height:44px; flex:none; } .av svg{width:100%;height:100%}\n.row { display:flex; gap:10px; margin:10px 0; align-items:flex-end; animation:pop .35s ease; }\n.row.user { justify-content:flex-end; }\n.msg { max-width:78%; padding:12px 16px; line-height:1.5; font-size:15px; box-shadow:0 2px 8px rgba(11,42,107,.08); word-wrap:break-word; }\n.msg.bot { background:#fff; border:1px solid #dbe7f5; border-radius:18px 18px 18px 4px; color:#123b25; }\n.msg.user { background:#dcfce7; border-radius:18px 18px 4px 18px; color:#123b25; }\n.msg time { display:block; font-size:10px; color:#6b7f99; text-align:right; margin-top:4px; }\n.typing { display:inline-flex; gap:5px; padding:6px 2px; }\n.typing span { width:9px; height:9px; border-radius:50%; background:#8aa4c8; animation:bounce 1.2s infinite; }\n.typing span:nth-child(2){animation-delay:.18s} .typing span:nth-child(3){animation-delay:.36s}\n@keyframes bounce { 0%,60%,100%{transform:translateY(0);opacity:.5} 30%{transform:translateY(-7px);opacity:1} }\n\n.card { background:#fff; border:1px solid #dbe7f5; border-radius:16px; padding:18px; box-shadow:0 6px 16px rgba(11,42,107,.06); }\n.footer { text-align:center; color:#64748b; font-size:12px; padding:22px 0 6px; }\n\n/* barre mobile / hamburger : cachée sur ordinateur */\n.st-key-topbar, .st-key-mobilenav { display:none; }\n\n/* ----- TABLETTE ET TÉLÉPHONE ----- */\n@media (max-width: 900px) {\n  [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"] { display:none !important; }\n  .st-key-topbar { display:block; background:linear-gradient(120deg,#064e2b,#15803d); border-radius:16px; padding:8px 10px; margin-bottom:12px; }\n  .st-key-topbar [data-testid="stHorizontalBlock"] { flex-direction:row !important; flex-wrap:nowrap !important; align-items:center; gap:8px; }\n  .st-key-topbar [data-testid="stColumn"] { min-width:0 !important; }\n  .st-key-topbar .stButton>button { background:rgba(255,255,255,.15) !important; color:#fff !important; border:0 !important;\n     font-size:24px; width:48px; justify-content:center; padding:.2rem; box-shadow:none; }\n  .st-key-topbar .brand { color:#fff; } .st-key-topbar .brand b{font-size:22px} .st-key-topbar .brand b span{color:#d9f99d}\n  .st-key-mobilenav { display:block; background:#064e2b; border-radius:16px; padding:8px; margin-bottom:12px; }\n  .st-key-mobilenav .stButton>button { background:transparent; color:#fff; border:0; box-shadow:none; }\n  .st-key-mobilenav .stButton>button:hover { background:rgba(255,255,255,.15); color:#fff; }\n  .hero { display:none; }\n  .chips { grid-template-columns:repeat(3,1fr); }\n  .stage { grid-template-columns:1fr; text-align:center; padding:16px; }\n  .robot-svg { max-width:190px; }\n  .bubble-bot { text-align:left; }\n  .msg { max-width:88%; }\n  .block-container { padding-left:.8rem; padding-right:.8rem; }\n}\n@media (max-width: 560px) {\n  .chips { grid-template-columns:repeat(2,1fr); }\n  .trust { grid-template-columns:1fr; }\n}\n</style>\n"""\nst.markdown(CSS, unsafe_allow_html=True)\n\nimport streamlit.components.v1 as components\ncomponents.html("<script>try{const d=window.parent.document;d.documentElement.setAttribute(\'translate\',\'no\');d.documentElement.classList.add(\'notranslate\');d.documentElement.lang=\'fr\';if(!d.querySelector(\'meta[name=google]\')){const m=d.createElement(\'meta\');m.name=\'google\';m.content=\'notranslate\';d.head.appendChild(m);}}catch(e){}</script>", height=0)\n\ndef afficher_html(contenu):\n    contenu = textwrap.dedent(contenu).strip()\n    st.markdown(contenu, unsafe_allow_html=True)\n\ndef fmt(texte):\n    t = html.escape(texte)\n    t = re.sub(r"\\*\\*(.+?)\\*\\*", r"<b>\\1</b>", t)\n    return t.replace("\\n", "<br>")\n\n# ============================================================\n# SERVICES (mis en cache : initialisés une seule fois)\n# ============================================================\ndef verifier_ollama():\n    try:\n        r = requests.get(OLLAMA_URL + "/api/tags", timeout=5)\n        r.raise_for_status()\n        noms = [m.get("name", "") for m in r.json().get("models", [])]\n        ok = lambda m: any(n == m or n.startswith(m + ":") for n in noms)\n        return True, ok(MODELE_CHAT), ok(MODELE_EMBED), noms\n    except Exception as e:\n        return False, False, False, str(e)\n\n@st.cache_resource(show_spinner="Démarrage du moteur IA...")\ndef initialiser_services():\n    S = dict(AGENT=None, VECTORSTORE=None, OLLAMA_OK=False, GEMMA_OK=False, BGE_OK=False, QDRANT_OK=False,\n             AGENT_OK=False, POINTS=0, OLLAMA_ERREUR=None, QDRANT_ERREUR=None, AGENT_ERREUR=None)\n    LLM = None\n    try:\n        o, g, b, modeles = verifier_ollama()\n        S.update(OLLAMA_OK=o, GEMMA_OK=g, BGE_OK=b)\n        if not o: raise RuntimeError("Serveur Ollama indisponible.")\n        if not g: raise RuntimeError(f"Modèle {MODELE_CHAT} absent. Modèles : {modeles}")\n        if not b: raise RuntimeError(f"Modèle {MODELE_EMBED} absent. Modèles : {modeles}")\n    except Exception as e:\n        S["OLLAMA_ERREUR"] = str(e)\n\n    try:\n        from qdrant_client import QdrantClient\n        from langchain_ollama import OllamaEmbeddings\n        from langchain_qdrant import QdrantVectorStore\n        if not QDRANT_URL or not QDRANT_API_KEY:\n            raise RuntimeError("URL ou clé API Qdrant manquante.")\n        client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY, timeout=30, check_compatibility=False)\n        cols = [c.name for c in client.get_collections().collections]\n        if COLLECTION not in cols:\n            raise RuntimeError(f"La collection {COLLECTION} n\'existe pas. Collections : {cols}")\n        S["POINTS"] = client.get_collection(COLLECTION).points_count or 0\n        emb = OllamaEmbeddings(model=MODELE_EMBED, base_url=OLLAMA_URL)\n        S["VECTORSTORE"] = QdrantVectorStore.from_existing_collection(\n            embedding=emb, collection_name=COLLECTION, url=QDRANT_URL, api_key=QDRANT_API_KEY)\n        S["QDRANT_OK"] = True\n    except Exception as e:\n        S["QDRANT_ERREUR"] = str(e)\n\n    try:\n        if not (S["OLLAMA_OK"] and S["GEMMA_OK"]): raise RuntimeError("Gemma ne peut pas être testé.")\n        from langchain_ollama import ChatOllama\n        LLM = ChatOllama(model=MODELE_CHAT, base_url=OLLAMA_URL, temperature=0, keep_alive="60m")\n    except Exception as e:\n        S["OLLAMA_ERREUR"] = str(e); LLM = None\n\n    try:\n        if not S["QDRANT_OK"]: raise RuntimeError("Qdrant n\'est pas disponible.")\n        if LLM is None: raise RuntimeError("Le modèle Gemma n\'est pas disponible.")\n        from langchain.tools import tool\n        from langchain.agents import create_agent\n        from langgraph.checkpoint.memory import InMemorySaver\n        VS = S["VECTORSTORE"]\n\n        @tool\n        def chercher_documents(question: str) -> str:\n            """Recherche dans la base documentaire agricole les informations utiles sur les cultures, semences, sols, ravageurs, météo, marchés et accompagnement agricole au Sénégal."""\n            docs = VS.similarity_search(question, k=K)\n            if not docs: return "Aucun document pertinent trouvé."\n            return "\\n\\n".join(f"DOCUMENT {i}\\n{d.page_content}" for i, d in enumerate(docs, 1))\n\n        @tool\n        def date_heure_actuelles() -> str:\n            """Donne la date et l\'heure actuelles."""\n            from zoneinfo import ZoneInfo\n            return datetime.now(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M au Sénégal")\n\n        @tool\n        def transmettre_conseiller(nom: str, telephone: str, motif: str) -> str:\n            """Enregistre localement une demande de rappel par un conseiller agricole. Aucun SMS ou appel automatique n’est envoyé."""\n            enregistrer_demande(nom, telephone, motif)\n            return "Votre demande a été enregistrée localement. Un responsable devra consulter le registre des demandes."\n\n        system_prompt = f"""\nTu es Ndiaga, l’assistant intelligent d’AgriChat Sénégal, destiné à faciliter l’accès des producteurs aux informations agricoles au Sénégal.\n\nTES MISSIONS :\n- Accueillir et accompagner les producteurs avec politesse.\n- Répondre aux questions sur les cultures, semences, sols, fertilisation, ravageurs, irrigation et pratiques agricoles.\n- Orienter vers les informations disponibles sur la météo, les prix des marchés et les aides agricoles.\n- Aider à formuler une demande de rappel par un conseiller agricole.\n\nRÈGLES IMPORTANTES :\n1. Pour toute information technique agricole, utilise chercher_documents.\n2. Ne fabrique jamais une dose, un prix, une date, une subvention ou une recommandation absente des documents.\n3. Si la base ne contient pas la réponse, indique clairement que l’information doit être confirmée auprès d’un service agricole ou d’un technicien.\n4. Ne recommande pas de dosage de pesticide sans informations fiables sur le produit, la culture et les consignes officielles.\n5. En cas d’intoxication ou d’exposition à un pesticide, recommande une prise en charge médicale urgente et ne donne pas de traitement improvisé.\n6. Une demande de rappel est seulement enregistrée localement : ne promets pas qu’un conseiller sera automatiquement averti.\n7. Réponds en français simple, clair et professionnel. Tu peux répondre dans la langue du producteur si tu en es capable.\n8. Ne prétends jamais que les prix ou la météo sont en temps réel si aucun service actualisé ne les fournit.\n"""\n        S["AGENT"] = create_agent(model=LLM, tools=[chercher_documents, date_heure_actuelles, transmettre_conseiller],\n                                  system_prompt=system_prompt, checkpointer=InMemorySaver())\n        S["AGENT_OK"] = True\n    except Exception as e:\n        S["AGENT_ERREUR"] = repr(e)\n    return S\n\ndef enregistrer_demande(nom, telephone, motif):\n    d = {"date": datetime.now().isoformat(), "nom": nom, "telephone": telephone, "motif": motif}\n    chemin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demandes_conseillers_agricoles.jsonl")\n    with open(chemin, "a", encoding="utf-8") as f:\n        f.write(json.dumps(d, ensure_ascii=False) + "\\n")\n\nS = initialiser_services()\nEN_LIGNE = S["OLLAMA_OK"] and S["GEMMA_OK"] and S["BGE_OK"] and S["QDRANT_OK"] and S["AGENT_OK"]\nif not EN_LIGNE:\n    st.cache_resource.clear()\n\n# ============================================================\n# ÉTAT ET NAVIGATION\n# ============================================================\nPAGES = [("Accueil","🏠"),("Chat IA","🤖"),("Conseils agricoles","🌱"),("Météo agricole","🌦️"),("Prix des marchés","📈"),("Aides & subventions","🤝"),("Diagnostic","🔧"),("À propos","ℹ️")]\n\nfor cle, val in [("page","Accueil"),("historique",[]),("thread_id",str(uuid.uuid4())),("menu_open",False),("pending",None)]:\n    if cle not in st.session_state: st.session_state[cle] = val\n\ndef aller(page):\n    st.session_state.page = page\n    st.session_state.menu_open = False\n\nwith st.sidebar:\n    afficher_html(f\'<div class="brand" style="padding:8px 4px 14px">{LEAF_SVG}<div><b>Agri<span>Chat</span></b><small>AgriChat Sénégal</small></div></div>\')\n    for nom, ic in PAGES:\n        st.button(f"{ic}  {nom}", key=f"menu_{nom}", use_container_width=True,\n                  type="primary" if st.session_state.page == nom else "secondary", on_click=aller, args=(nom,))\n    st.divider()\n    (st.success if EN_LIGNE else st.error)("Assistant agricole disponible" if EN_LIGNE else "Assistant agricole indisponible")\n    st.caption("Ensemble pour une agriculture prospère au Sénégal 🇸🇳")\n\n# Barre mobile avec les 3 traits ☰\ndef barre_mobile():\n    with st.container(key="topbar"):\n        c1, c2 = st.columns([1, 5])\n        with c1:\n            if st.button("☰", key="burger"):\n                st.session_state.menu_open = not st.session_state.menu_open\n                st.rerun()\n        with c2:\n            afficher_html(f\'<div class="brand">{LEAF_SVG}<div><b>Agri<span>Chat</span></b></div></div>\')\n    if st.session_state.menu_open:\n        with st.container(key="mobilenav"):\n            for nom, ic in PAGES:\n                st.button(f"{ic}  {nom}", key=f"mob_{nom}", use_container_width=True, on_click=aller, args=(nom,))\n\ndef entete():\n    barre_mobile()\n    statut = (\'<span class="badge-on"><span class="dot-on"></span>En ligne</span>\' if EN_LIGNE\n              else \'<span class="badge-off">● Indisponible</span>\')\n    afficher_html(f"""\n    <div class="hero">\n      <div style="width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#fff"><span style="font-size:25px">🇸🇳</span><span>RÉPUBLIQUE DU SÉNÉGAL</span><span style="opacity:.8">|</span><span>Ministère de l’Agriculture, de la Souveraineté alimentaire et de l’Élevage</span></div>\n      <div class="hero-identity">\n        <div class="hero-robot">{ROBOT_SVG}</div>\n        <div class="hero-title">\n          <strong>AGRICHAT SÉNÉGAL</strong>\n          <small>Science des données et IA générative</small>\n        </div>\n      </div>\n      <div>{statut}</div>\n    </div>""")\n\ndef poser(question):\n    st.session_state.pending = question\n    aller("Chat IA")\n\n# ============================================================\n# ACCUEIL\n# ============================================================\ndef page_accueil():\n    entete()\n    afficher_html("""\n    <div class="chips">\n      <div class="chip"><i>🌱</i>Conseils<br>agricoles</div>\n      <div class="chip"><i>🌦️</i>Météo<br>agricole</div>\n      <div class="chip"><i>📈</i>Prix des<br>marchés</div>\n      <div class="chip"><i>🤝</i>Aides &<br>subventions</div>\n      <div class="chip"><i>🌍</i>Accompagnement<br>des producteurs</div>\n    </div>""")\n    afficher_html(f"""\n    <div class="stage">\n      <div>{ROBOT_SVG}</div>\n      <div>\n        <div class="bubble-bot">Bonjour ! 👋<br>Je suis Ndiaga, votre assistant agricole.<br>\n        Posez vos questions sur les cultures, la météo, les prix du marché et les aides agricoles.</div>\n        <div class="ask">Comment puis-je vous accompagner dans vos activités agricoles ?</div>\n      </div>\n    </div>""")\n    actions = [("🌱  Conseils sur les cultures", "Quels conseils pour réussir la culture de l’arachide au Sénégal ?"),\n               ("🌦️  Météo agricole", "Quelles informations dois-je vérifier avant de planifier mes travaux agricoles ?"),\n               ("📈  Prix des marchés", "Où trouver les prix actualisés des produits agricoles ?"),\n               ("🤝  Aides et subventions", "Quelles informations faut-il vérifier pour bénéficier d’un accompagnement agricole ?"),\n               ("🐛  Maladies et ravageurs", "Mes feuilles d’arachide jaunissent. Quelles informations dois-je observer ?"),\n               ("💬  Contacter un conseiller", None)]\n    c1, c2 = st.columns(2)\n    for i, (lib, q) in enumerate(actions):\n        with (c1 if i % 2 == 0 else c2):\n            if q is None:\n                st.button(lib, key=f"act{i}", on_click=aller, args=("Conseils agricoles",))\n            else:\n                st.button(lib, key=f"act{i}", on_click=poser, args=(q,))\n    st.button("🤖  Discuter avec Ndiaga", key="open_chat", type="primary", use_container_width=True, on_click=aller, args=("Chat IA",))\n    afficher_html("""\n    <div class="trust"><div>🌱 Agriculture durable</div><div>⚡ Informations accessibles</div><div>🤝 Au service des producteurs</div></div>""")\n\n# ============================================================\n# ASSISTANT IA (style WhatsApp)\n# ============================================================\ndef extraire_reponse(resultat):\n    for m in reversed(resultat.get("messages", [])):\n        if getattr(m, "type", "") == "ai":\n            c = getattr(m, "content", "")\n            if isinstance(c, str) and c.strip(): return c\n            if isinstance(c, list):\n                txt = [e.get("text", "") for e in c if isinstance(e, dict) and e.get("type") == "text"]\n                if txt: return "\\n".join(txt)\n    return "Je n\'ai pas réussi à produire une réponse."\n\ndef bulle(role, contenu, heure=""):\n    h = f"<time>{heure}</time>" if heure else ""\n    if role == "user":\n        return f\'<div class="row user"><div class="msg user">{fmt(contenu)}{h}</div></div>\'\n    return f\'<div class="row"><div class="av">{MINI_SVG}</div><div class="msg bot">{fmt(contenu)}{h}</div></div>\'\n\nDOTS = f\'<div class="row"><div class="av">{MINI_SVG}</div><div class="msg bot"><div class="typing"><span></span><span></span><span></span></div></div></div>\'\n\ndef page_assistant():\n    barre_mobile()\n    statut = "● En ligne" if EN_LIGNE else "● Indisponible"\n    afficher_html(f"""\n    <div class="chat-head"><div class="av">{MINI_SVG}</div>\n      <div><b style="font-size:17px">AgriChat Sénégal</b><br><small style="color:{\'#16a34a\' if EN_LIGNE else \'#dc2626\'};font-weight:600">{statut}</small></div></div>""")\n    if not EN_LIGNE:\n        st.error("L’assistant agricole n’est pas disponible. Consultez la page Diagnostic.")\n        return\n\n    if not st.session_state.historique:\n        afficher_html(bulle("bot", "Bonjour ! 👋\\nJe suis Ndiaga, votre assistant agricole AgriChat Sénégal.\\nComment puis-je vous aider ?"))\n    for el in st.session_state.historique:\n        afficher_html(bulle(el["role"], el["content"], el.get("heure", "")))\n\n    # ---------------- LECTURE VOCALE : SpeechSynthesis navigateur ----------------\n    derniere_reponse = next(\n        (el["content"] for el in reversed(st.session_state.historique)\n         if el.get("role") == "assistant"),\n        ""\n    )\n    if derniere_reponse:\n        langue_selectionnee = st.selectbox(\n            "Langue de lecture vocale",\n            ["Français", "English", "Wolof (expérimental)"],\n            key="agri_langue_lecture"\n        )\n        code_langue = {\n            "Français": "fr-FR",\n            "English": "en-US",\n            "Wolof (expérimental)": "wo-SN"\n        }[langue_selectionnee]\n        texte_json = json.dumps(str(derniere_reponse), ensure_ascii=False)\n        langue_json = json.dumps(code_langue)\n        lecteur_html = f"""\n        <div style="font-family:Arial,sans-serif;padding:5px 0">\n          <button id="agriSpeakButton"\n            style="background:#15803d;color:white;border:0;border-radius:12px;\n                   padding:11px 18px;font-weight:700;cursor:pointer">\n            🔊 Écouter la réponse de Ndiaga\n          </button>\n          <span id="agriSpeakStatus" style="margin-left:10px;font-size:12px;color:#475569"></span>\n        </div>\n        <script>\n        (() => {{\n          const text = {texte_json};\n          const lang = {langue_json};\n          const button = document.getElementById("agriSpeakButton");\n          const status = document.getElementById("agriSpeakStatus");\n          if (!button) return;\n\n          button.addEventListener("click", () => {{\n            if (!("speechSynthesis" in window)) {{\n              status.textContent = "Synthèse vocale non prise en charge.";\n              return;\n            }}\n            window.speechSynthesis.cancel();\n            const utterance = new SpeechSynthesisUtterance(text);\n            utterance.lang = lang;\n            utterance.rate = 0.95;\n            utterance.pitch = 1.0;\n\n            const prefix = lang.toLowerCase().split("-")[0];\n            const voices = window.speechSynthesis.getVoices();\n            const selectedVoice = voices.find(v =>\n              v.lang && v.lang.toLowerCase().startsWith(prefix)\n            );\n\n            if (selectedVoice) {{\n              utterance.voice = selectedVoice;\n            }} else if (prefix === "wo") {{\n              status.textContent = "Aucune voix Wolof installée sur cet appareil.";\n              return;\n            }}\n\n            utterance.onstart = () => status.textContent = "Lecture en cours…";\n            utterance.onend = () => status.textContent = "Lecture terminée.";\n            utterance.onerror = (event) =>\n              status.textContent = "Erreur de lecture : " + event.error;\n            window.speechSynthesis.speak(utterance);\n          }});\n        }})();\n        </script>\n        """\n        components.html(lecteur_html, height=65, scrolling=False)\n\n\n    if st.session_state.get("a_repondre"):\n        afficher_html(DOTS)                                # les 3 points\n\n    # ---------------- MICROPHONE : audio -> texte ----------------\n    if groq_client is not None:\n        fichier_vocal = st.audio_input(\n            "🎙️ Parler à Ndiaga (enregistrer puis envoyer)",\n            key="agri_audio_input"\n        )\n        if fichier_vocal is not None:\n            import hashlib\n            audio_hash = hashlib.sha256(fichier_vocal.getvalue()).hexdigest()\n            if audio_hash != st.session_state.get("dernier_audio_traite"):\n                try:\n                    with st.spinner("🎧 Ndiaga écoute votre question..."):\n                        texte_vocal = transcrire_audio(fichier_vocal)\n                    st.session_state.dernier_audio_traite = audio_hash\n                    if texte_vocal:\n                        st.success("Transcription reconnue :")\n                        st.write(texte_vocal)\n                        st.session_state.pending = texte_vocal\n                        st.rerun()\n                    else:\n                        st.warning("Aucune parole reconnue. Parlez plus près du microphone et réessayez.")\n                except Exception as erreur_stt:\n                    st.error("La transcription vocale a échoué.")\n                    st.caption(str(erreur_stt))\n    else:\n        st.info("Micro désactivé : ajoute GROQ_API_KEY dans les secrets.")\n\n    question = st.chat_input("Écrivez votre message à Ndiaga...")\n    if not question and st.session_state.pending:\n        question, st.session_state.pending = st.session_state.pending, None\n\n    if question and question.strip():\n        st.session_state.historique.append({"role": "user", "content": question, "heure": datetime.now().strftime("%H:%M")})\n        st.session_state.a_repondre = question\n        st.rerun()\n\n    if st.session_state.get("a_repondre"):\n        q = st.session_state.a_repondre\n        try:\n            res = S["AGENT"].invoke({"messages": [{"role": "user", "content": q}]},\n                                    config={"configurable": {"thread_id": st.session_state.thread_id}})\n            reponse = extraire_reponse(res)\n        except Exception as e:\n            reponse = "Désolé, une erreur est survenue pendant la génération de la réponse."\n            st.session_state.erreur_chat = repr(e)\n        st.session_state.historique.append({"role": "assistant", "content": reponse, "heure": datetime.now().strftime("%H:%M")})\n        st.session_state.a_repondre = None\n        st.rerun()\n\n    if st.session_state.historique:\n        if st.button("🗑️ Effacer la conversation"):\n            st.session_state.historique = []\n            st.session_state.pending = None\n            st.session_state.dernier_audio_traite = None\n            st.session_state.thread_id = str(uuid.uuid4())\n            st.rerun()\n\n# ============================================================\n# AUTRES PAGES\n# ============================================================\ndef page_conseils():\n    entete()\n    st.subheader("🌱 Conseils agricoles")\n    st.write("Posez une question sur vos cultures, les sols, les semences, l’irrigation ou les ravageurs.")\n    q = st.text_input("Votre question agricole", placeholder="Ex. : Comment préparer le sol pour l’arachide ?")\n    if st.button("Demander à Ndiaga", use_container_width=True) and q.strip():\n        poser(q)\n        st.rerun()\n    st.caption("Les conseils techniques doivent être confirmés par les documents de référence et les agents agricoles compétents.")\n\ndef page_meteo():\n    entete()\n    st.subheader("🌦️ Météo agricole")\n    st.info("Cette version ne possède pas encore de connexion à une API météo en temps réel. Ndiaga peut vous aider à identifier les informations météorologiques à vérifier.")\n    st.button("Demander conseil à Ndiaga", on_click=poser, args=("Quelles données météo dois-je consulter avant de semer ?",), use_container_width=True)\n\ndef page_prix():\n    entete()\n    st.subheader("📈 Prix des marchés")\n    st.info("Les prix ne sont pas affichés comme des données en temps réel tant qu’une source officielle actualisée n’est pas connectée.")\n    st.button("Interroger Ndiaga sur les prix", on_click=poser, args=("Où puis-je vérifier les prix actuels des produits agricoles ?",), use_container_width=True)\n\ndef page_aides():\n    entete()\n    st.subheader("🤝 Aides et subventions")\n    st.write("Retrouvez les informations documentées sur les programmes d’accompagnement agricole.")\n    st.button("Demander des informations", on_click=poser, args=("Quelles aides et quels programmes d’accompagnement agricole sont documentés ?",), use_container_width=True)\n    st.divider()\n    st.markdown("#### Demander à être rappelé par un conseiller")\n    st.info("La demande est enregistrée localement. Aucun appel ou SMS automatique n’est envoyé.")\n    with st.form("form_conseiller"):\n        nom = st.text_input("Nom et prénom")\n        tel = st.text_input("Téléphone")\n        motif = st.text_area("Votre besoin agricole")\n        ok = st.form_submit_button("Enregistrer ma demande", use_container_width=True)\n    if ok:\n        if not nom.strip() or not tel.strip() or not motif.strip():\n            st.warning("Veuillez renseigner tous les champs.")\n        else:\n            enregistrer_demande(nom, tel, motif)\n            st.success("Demande enregistrée localement. Elle devra être consultée par un responsable.")\n\ndef page_diagnostic():\n    entete()\n    st.subheader("🔧 Diagnostic technique")\n    def ligne(nom, ok, detail=""):\n        (st.success if ok else st.error)(f"{\'✅\' if ok else \'❌\'} {nom} — {\'opérationnel\' if ok else \'indisponible\'}")\n        if detail: st.caption(str(detail))\n    ligne("Serveur Ollama", S["OLLAMA_OK"], S["OLLAMA_ERREUR"])\n    ligne("Modèle Gemma", S["GEMMA_OK"], MODELE_CHAT)\n    ligne("Modèle BGE-M3", S["BGE_OK"], MODELE_EMBED)\n    ligne("Connexion Qdrant", S["QDRANT_OK"], S["QDRANT_ERREUR"])\n    ligne("Agent LangGraph", S["AGENT_OK"], S["AGENT_ERREUR"])\n    st.divider()\n    st.write("Collection :", COLLECTION)\n    st.write("Nombre de vecteurs :", S["POINTS"])\n    st.write("Modèle d\'embedding :", MODELE_EMBED)\n    q = st.text_input("Question agricole de test", value="Quels conseils pour la culture de l’arachide ?")\n    if st.button("Tester Qdrant", use_container_width=True):\n        if not S["QDRANT_OK"]:\n            st.error("Qdrant n\'est pas connecté.")\n        else:\n            try:\n                docs = S["VECTORSTORE"].similarity_search(q, k=K)\n                st.success(f"{len(docs)} document(s) retrouvé(s).")\n                for i, d in enumerate(docs, 1):\n                    with st.expander(f"Document {i}"):\n                        st.write(d.page_content[:2500]); st.json(d.metadata)\n            except Exception as e:\n                st.error("Échec de la recherche vectorielle."); st.code(repr(e))\n    if st.button("🔄 Réinitialiser les services"):\n        st.cache_resource.clear(); st.rerun()\n\ndef page_apropos():\n    entete()\n    st.subheader("ℹ️ À propos d’AgriChat Sénégal")\n    st.write("AgriChat Sénégal est un prototype d’assistant conversationnel destiné à faciliter l’accès des producteurs aux informations agricoles.")\n    st.markdown("- **Streamlit** : interface responsive\\n- **Ollama / Gemma** : génération des réponses\\n- **BGE-M3** : embeddings\\n- **Qdrant** : base vectorielle documentaire\\n- **LangChain et LangGraph** : orchestration de l’agent IA")\n    st.warning("Les informations agricoles générées doivent être vérifiées auprès des services techniques compétents. Les prix et la météo ne sont pas garantis en temps réel.")\n\nPAGES_FONCTIONS = {"Accueil": page_accueil, "Chat IA": page_assistant, "Conseils agricoles": page_conseils, "Météo agricole": page_meteo, "Prix des marchés": page_prix, "Aides & subventions": page_aides, "Diagnostic": page_diagnostic, "À propos": page_apropos}\nPAGES_FONCTIONS.get(st.session_state.page, page_accueil)()\n\nafficher_html("""<div class="footer">AgriChat Sénégal — Assistant numérique agricole<br>\nLes réponses générées doivent être vérifiées par le personnel compétent.</div>""")\n'
+PAGES = [("Accueil","🏠"),("Chat IA","🤖"),("Conseils agricoles","🌱"),("Météo agricole","🌦️"),("Prix des marchés","📈"),("Aides & subventions","🤝"),("Diagnostic","🔧"),("À propos","ℹ️")]
+
+for cle, val in [("page","Accueil"),("historique",[]),("thread_id",str(uuid.uuid4())),("menu_open",False),("pending",None)]:
+    if cle not in st.session_state: st.session_state[cle] = val
+
+def aller(page):
+    st.session_state.page = page
+    st.session_state.menu_open = False
+
+with st.sidebar:
+    afficher_html(f'<div class="brand" style="padding:8px 4px 14px">{LEAF_SVG}<div><b>Agri<span>Chat</span></b><small>AgriChat Sénégal</small></div></div>')
+    for nom, ic in PAGES:
+        st.button(f"{ic}  {nom}", key=f"menu_{nom}", use_container_width=True,
+                  type="primary" if st.session_state.page == nom else "secondary", on_click=aller, args=(nom,))
+    st.divider()
+    (st.success if EN_LIGNE else st.error)("Assistant agricole disponible" if EN_LIGNE else "Assistant agricole indisponible")
+    st.caption("Ensemble pour une agriculture prospère au Sénégal 🇸🇳")
+
+# Barre mobile avec les 3 traits ☰
+def barre_mobile():
+    with st.container(key="topbar"):
+        c1, c2 = st.columns([1, 5])
+        with c1:
+            if st.button("☰", key="burger"):
+                st.session_state.menu_open = not st.session_state.menu_open
+                st.rerun()
+        with c2:
+            afficher_html(f'<div class="brand">{LEAF_SVG}<div><b>Agri<span>Chat</span></b></div></div>')
+    if st.session_state.menu_open:
+        with st.container(key="mobilenav"):
+            for nom, ic in PAGES:
+                st.button(f"{ic}  {nom}", key=f"mob_{nom}", use_container_width=True, on_click=aller, args=(nom,))
+
+def entete():
+    barre_mobile()
+    statut = ('<span class="badge-on"><span class="dot-on"></span>En ligne</span>' if EN_LIGNE
+              else '<span class="badge-off">● Indisponible</span>')
+    afficher_html(f"""
+    <div class="hero">
+      <div style="width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#fff"><span style="font-size:25px">🇸🇳</span><span>RÉPUBLIQUE DU SÉNÉGAL</span><span style="opacity:.8">|</span><span>Ministère de l’Agriculture, de la Souveraineté alimentaire et de l’Élevage</span></div>
+      <div class="hero-identity">
+        <div class="hero-robot">{ROBOT_SVG}</div>
+        <div class="hero-title">
+          <strong>AGRICHAT SÉNÉGAL</strong>
+          <small>Science des données et IA générative</small>
+        </div>
+      </div>
+      <div>{statut}</div>
+    </div>""")
+
+def poser(question):
+    st.session_state.pending = question
+    aller("Chat IA")
 
 # ============================================================
-# ÉCRITURE ET VALIDATION DE L'APPLICATION STREAMLIT
+# ACCUEIL
 # ============================================================
-from pathlib import Path
-import signal
-import platform
-import re
-
-APP_PATH = Path("/content/app_streamlit.py")
-APP_PATH.write_text(APP_CODE, encoding="utf-8")
-
-print("\n🔍 Vérification de la syntaxe Python...")
-subprocess.run(
-    [sys.executable, "-m", "py_compile", str(APP_PATH)],
-    check=True
-)
-print("✅ Syntaxe Python correcte.")
+def page_accueil():
+    entete()
+    afficher_html("""
+    <div class="chips">
+      <div class="chip"><i>🌱</i>Conseils<br>agricoles</div>
+      <div class="chip"><i>🌦️</i>Météo<br>agricole</div>
+      <div class="chip"><i>📈</i>Prix des<br>marchés</div>
+      <div class="chip"><i>🤝</i>Aides &<br>subventions</div>
+      <div class="chip"><i>🌍</i>Accompagnement<br>des producteurs</div>
+    </div>""")
+    afficher_html(f"""
+    <div class="stage">
+      <div>{ROBOT_SVG}</div>
+      <div>
+        <div class="bubble-bot">Bonjour ! 👋<br>Je suis Ndiaga, votre assistant agricole.<br>
+        Posez vos questions sur les cultures, la météo, les prix du marché et les aides agricoles.</div>
+        <div class="ask">Comment puis-je vous accompagner dans vos activités agricoles ?</div>
+      </div>
+    </div>""")
+    actions = [("🌱  Conseils sur les cultures", "Quels conseils pour réussir la culture de l’arachide au Sénégal ?"),
+               ("🌦️  Météo agricole", "Quelles informations dois-je vérifier avant de planifier mes travaux agricoles ?"),
+               ("📈  Prix des marchés", "Où trouver les prix actualisés des produits agricoles ?"),
+               ("🤝  Aides et subventions", "Quelles informations faut-il vérifier pour bénéficier d’un accompagnement agricole ?"),
+               ("🐛  Maladies et ravageurs", "Mes feuilles d’arachide jaunissent. Quelles informations dois-je observer ?"),
+               ("💬  Contacter un conseiller", None)]
+    c1, c2 = st.columns(2)
+    for i, (lib, q) in enumerate(actions):
+        with (c1 if i % 2 == 0 else c2):
+            if q is None:
+                st.button(lib, key=f"act{i}", on_click=aller, args=("Conseils agricoles",))
+            else:
+                st.button(lib, key=f"act{i}", on_click=poser, args=(q,))
+    st.button("🤖  Discuter avec Ndiaga", key="open_chat", type="primary", use_container_width=True, on_click=aller, args=("Chat IA",))
+    afficher_html("""
+    <div class="trust"><div>🌱 Agriculture durable</div><div>⚡ Informations accessibles</div><div>🤝 Au service des producteurs</div></div>""")
 
 # ============================================================
-# OUTILS DE GESTION DES PROCESSUS COLAB
+# ASSISTANT IA (style WhatsApp)
 # ============================================================
-def arreter_processus_pidfile(pidfile):
-    """Arrête uniquement le processus démarré par cette cellule."""
-    pid_path = Path(pidfile)
-    if not pid_path.exists():
+def extraire_reponse(resultat):
+    for m in reversed(resultat.get("messages", [])):
+        if getattr(m, "type", "") == "ai":
+            c = getattr(m, "content", "")
+            if isinstance(c, str) and c.strip(): return c
+            if isinstance(c, list):
+                txt = [e.get("text", "") for e in c if isinstance(e, dict) and e.get("type") == "text"]
+                if txt: return "\n".join(txt)
+    return "Je n'ai pas réussi à produire une réponse."
+
+def bulle(role, contenu, heure=""):
+    h = f"<time>{heure}</time>" if heure else ""
+    if role == "user":
+        return f'<div class="row user"><div class="msg user">{fmt(contenu)}{h}</div></div>'
+    return f'<div class="row"><div class="av">{MINI_SVG}</div><div class="msg bot">{fmt(contenu)}{h}</div></div>'
+
+DOTS = f'<div class="row"><div class="av">{MINI_SVG}</div><div class="msg bot"><div class="typing"><span></span><span></span><span></span></div></div></div>'
+
+def page_assistant():
+    barre_mobile()
+    statut = "● En ligne" if EN_LIGNE else "● Indisponible"
+    afficher_html(f"""
+    <div class="chat-head"><div class="av">{MINI_SVG}</div>
+      <div><b style="font-size:17px">AgriChat Sénégal</b><br><small style="color:{'#16a34a' if EN_LIGNE else '#dc2626'};font-weight:600">{statut}</small></div></div>""")
+    if not EN_LIGNE:
+        st.error("L’assistant agricole n’est pas disponible. Consultez la page Diagnostic.")
         return
-    try:
-        pid = int(pid_path.read_text().strip())
-        os.killpg(pid, signal.SIGTERM)
-        time.sleep(2)
-    except (ValueError, ProcessLookupError, PermissionError, OSError):
-        pass
-    finally:
+
+    if not st.session_state.historique:
+        afficher_html(bulle("bot", "Bonjour ! 👋\nJe suis Ndiaga, votre assistant agricole AgriChat Sénégal.\nComment puis-je vous aider ?"))
+    for el in st.session_state.historique:
+        afficher_html(bulle(el["role"], el["content"], el.get("heure", "")))
+
+    # ---------------- LECTURE VOCALE : SpeechSynthesis navigateur ----------------
+    derniere_reponse = next(
+        (el["content"] for el in reversed(st.session_state.historique)
+         if el.get("role") == "assistant"),
+        ""
+    )
+    if derniere_reponse:
+        langue_selectionnee = st.selectbox(
+            "Langue de lecture vocale",
+            ["Français", "English", "Wolof (expérimental)"],
+            key="agri_langue_lecture"
+        )
+        code_langue = {
+            "Français": "fr-FR",
+            "English": "en-US",
+            "Wolof (expérimental)": "wo-SN"
+        }[langue_selectionnee]
+        texte_json = json.dumps(str(derniere_reponse), ensure_ascii=False)
+        langue_json = json.dumps(code_langue)
+        lecteur_html = f"""
+        <div style="font-family:Arial,sans-serif;padding:5px 0">
+          <button id="agriSpeakButton"
+            style="background:#15803d;color:white;border:0;border-radius:12px;
+                   padding:11px 18px;font-weight:700;cursor:pointer">
+            🔊 Écouter la réponse de Ndiaga
+          </button>
+          <span id="agriSpeakStatus" style="margin-left:10px;font-size:12px;color:#475569"></span>
+        </div>
+        <script>
+        (() => {{
+          const text = {texte_json};
+          const lang = {langue_json};
+          const button = document.getElementById("agriSpeakButton");
+          const status = document.getElementById("agriSpeakStatus");
+          if (!button) return;
+
+          button.addEventListener("click", () => {{
+            if (!("speechSynthesis" in window)) {{
+              status.textContent = "Synthèse vocale non prise en charge.";
+              return;
+            }}
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = lang;
+            utterance.rate = 0.95;
+            utterance.pitch = 1.0;
+
+            const prefix = lang.toLowerCase().split("-")[0];
+            const voices = window.speechSynthesis.getVoices();
+            const selectedVoice = voices.find(v =>
+              v.lang && v.lang.toLowerCase().startsWith(prefix)
+            );
+
+            if (selectedVoice) {{
+              utterance.voice = selectedVoice;
+            }} else if (prefix === "wo") {{
+              status.textContent = "Aucune voix Wolof installée sur cet appareil.";
+              return;
+            }}
+
+            utterance.onstart = () => status.textContent = "Lecture en cours…";
+            utterance.onend = () => status.textContent = "Lecture terminée.";
+            utterance.onerror = (event) =>
+              status.textContent = "Erreur de lecture : " + event.error;
+            window.speechSynthesis.speak(utterance);
+          }});
+        }})();
+        </script>
+        """
+        components.html(lecteur_html, height=65, scrolling=False)
+
+
+    if st.session_state.get("a_repondre"):
+        afficher_html(DOTS)                                # les 3 points
+
+    # ---------------- MICROPHONE : audio -> texte ----------------
+    if groq_client is not None:
+        fichier_vocal = st.audio_input(
+            "🎙️ Parler à Ndiaga (enregistrer puis envoyer)",
+            key="agri_audio_input"
+        )
+        if fichier_vocal is not None:
+            import hashlib
+            audio_hash = hashlib.sha256(fichier_vocal.getvalue()).hexdigest()
+            if audio_hash != st.session_state.get("dernier_audio_traite"):
+                try:
+                    with st.spinner("🎧 Ndiaga écoute votre question..."):
+                        texte_vocal = transcrire_audio(fichier_vocal)
+                    st.session_state.dernier_audio_traite = audio_hash
+                    if texte_vocal:
+                        st.success("Transcription reconnue :")
+                        st.write(texte_vocal)
+                        st.session_state.pending = texte_vocal
+                        st.rerun()
+                    else:
+                        st.warning("Aucune parole reconnue. Parlez plus près du microphone et réessayez.")
+                except Exception as erreur_stt:
+                    st.error("La transcription vocale a échoué.")
+                    st.caption(str(erreur_stt))
+    else:
+        st.info("Micro désactivé : ajoute GROQ_API_KEY dans les secrets.")
+
+    question = st.chat_input("Écrivez votre message à Ndiaga...")
+    if not question and st.session_state.pending:
+        question, st.session_state.pending = st.session_state.pending, None
+
+    if question and question.strip():
+        st.session_state.historique.append({"role": "user", "content": question, "heure": datetime.now().strftime("%H:%M")})
+        st.session_state.a_repondre = question
+        st.rerun()
+
+    if st.session_state.get("a_repondre"):
+        q = st.session_state.a_repondre
         try:
-            pid_path.unlink()
-        except FileNotFoundError:
-            pass
+            res = S["AGENT"].invoke({"messages": [{"role": "user", "content": q}]},
+                                    config={"configurable": {"thread_id": st.session_state.thread_id}})
+            reponse = extraire_reponse(res)
+        except Exception as e:
+            reponse = "Désolé, une erreur est survenue pendant la génération de la réponse."
+            st.session_state.erreur_chat = repr(e)
+        st.session_state.historique.append({"role": "assistant", "content": reponse, "heure": datetime.now().strftime("%H:%M")})
+        st.session_state.a_repondre = None
+        st.rerun()
 
-# Arrêter les anciens processus de cette installation (sans pkill -f).
-arreter_processus_pidfile("/content/agrichat_streamlit.pid")
-arreter_processus_pidfile("/content/agrichat_cloudflared.pid")
-
-# ============================================================
-# DÉMARRAGE STREAMLIT ET ATTENTE RÉELLE DE L'ÉTAT HEALTH
-# ============================================================
-PORT_STREAMLIT = 8501
-URL_STREAMLIT = f"http://127.0.0.1:{PORT_STREAMLIT}"
-STREAMLIT_LOG_PATH = Path("/content/agrichat_streamlit.log")
-
-print("\n🚀 Démarrage de Streamlit...")
-streamlit_log = open(STREAMLIT_LOG_PATH, "w", encoding="utf-8")
-
-env_streamlit = os.environ.copy()
-env_streamlit["OLLAMA_BASE_URL"] = OLLAMA_BASE_URL
-env_streamlit["QDRANT_URL"] = QDRANT_URL
-env_streamlit["QDRANT_API_KEY"] = QDRANT_API_KEY
-if GROQ_API_KEY:
-    env_streamlit["GROQ_API_KEY"] = GROQ_API_KEY
-
-STREAMLIT_PROCESS = subprocess.Popen(
-    [
-        sys.executable, "-m", "streamlit", "run", str(APP_PATH),
-        "--server.port=8501",
-        "--server.address=0.0.0.0",
-        "--server.headless=true",
-        "--server.enableCORS=false",
-        "--server.enableXsrfProtection=false",
-        "--server.enableWebsocketCompression=false",
-        "--browser.gatherUsageStats=false"
-    ],
-    stdout=streamlit_log,
-    stderr=subprocess.STDOUT,
-    env=env_streamlit,
-    start_new_session=True
-)
-Path("/content/agrichat_streamlit.pid").write_text(
-    str(STREAMLIT_PROCESS.pid), encoding="utf-8"
-)
-
-streamlit_ok = False
-for _ in range(90):
-    if STREAMLIT_PROCESS.poll() is not None:
-        break
-    try:
-        health = requests.get(
-            f"{URL_STREAMLIT}/_stcore/health",
-            timeout=3
-        )
-        if health.status_code == 200:
-            streamlit_ok = True
-            break
-    except requests.RequestException:
-        pass
-    time.sleep(2)
-
-if not streamlit_ok:
-    print("❌ Streamlit n'a pas démarré correctement.")
-    try:
-        streamlit_log.flush()
-        print(STREAMLIT_LOG_PATH.read_text(encoding="utf-8", errors="ignore")[-8000:])
-    except Exception:
-        pass
-    raise RuntimeError(
-        "Serveur Streamlit indisponible sur le port 8501. "
-        "Corrige les logs avant de lancer Cloudflare."
-    )
-
-print("✅ Streamlit opérationnel :", URL_STREAMLIT)
+    if st.session_state.historique:
+        if st.button("🗑️ Effacer la conversation"):
+            st.session_state.historique = []
+            st.session_state.pending = None
+            st.session_state.dernier_audio_traite = None
+            st.session_state.thread_id = str(uuid.uuid4())
+            st.rerun()
 
 # ============================================================
-# INSTALLATION / VÉRIFICATION DE CLOUDFLARED
+# AUTRES PAGES
 # ============================================================
-print("\n📦 Vérification de Cloudflared...")
-ARCH = platform.machine().lower()
-if ARCH in ("x86_64", "amd64"):
-    CLOUDFLARED_ASSET = "cloudflared-linux-amd64"
-elif ARCH in ("aarch64", "arm64"):
-    CLOUDFLARED_ASSET = "cloudflared-linux-arm64"
-else:
-    raise RuntimeError(f"Architecture Colab non prise en charge : {ARCH}")
+def page_conseils():
+    entete()
+    st.subheader("🌱 Conseils agricoles")
+    st.write("Posez une question sur vos cultures, les sols, les semences, l’irrigation ou les ravageurs.")
+    q = st.text_input("Votre question agricole", placeholder="Ex. : Comment préparer le sol pour l’arachide ?")
+    if st.button("Demander à Ndiaga", use_container_width=True) and q.strip():
+        poser(q)
+        st.rerun()
+    st.caption("Les conseils techniques doivent être confirmés par les documents de référence et les agents agricoles compétents.")
 
-CLOUDFLARED_PATH = Path("/content/cloudflared")
-if not CLOUDFLARED_PATH.exists():
-    url_download = (
-        "https://github.com/cloudflare/cloudflared/releases/latest/download/"
-        + CLOUDFLARED_ASSET
-    )
-    subprocess.run(
-        ["wget", "-q", url_download, "-O", str(CLOUDFLARED_PATH)],
-        check=True
-    )
-    CLOUDFLARED_PATH.chmod(0o755)
+def page_meteo():
+    entete()
+    st.subheader("🌦️ Météo agricole")
+    st.info("Cette version ne possède pas encore de connexion à une API météo en temps réel. Ndiaga peut vous aider à identifier les informations météorologiques à vérifier.")
+    st.button("Demander conseil à Ndiaga", on_click=poser, args=("Quelles données météo dois-je consulter avant de semer ?",), use_container_width=True)
 
-# Vérifier que le binaire peut s'exécuter.
-version = subprocess.run(
-    [str(CLOUDFLARED_PATH), "--version"],
-    capture_output=True, text=True, check=True
-)
-print("✅", version.stdout.strip())
+def page_prix():
+    entete()
+    st.subheader("📈 Prix des marchés")
+    st.info("Les prix ne sont pas affichés comme des données en temps réel tant qu’une source officielle actualisée n’est pas connectée.")
+    st.button("Interroger Ndiaga sur les prix", on_click=poser, args=("Où puis-je vérifier les prix actuels des produits agricoles ?",), use_container_width=True)
 
-# ============================================================
-# CRÉATION DU QUICK TUNNEL VERS LE BON PORT (8501)
-# ============================================================
-print("\n🌐 Création du tunnel Cloudflare vers Streamlit:8501...")
-TUNNEL_LOG_PATH = Path("/content/agrichat_cloudflare.log")
-tunnel_log = open(TUNNEL_LOG_PATH, "w", encoding="utf-8")
+def page_aides():
+    entete()
+    st.subheader("🤝 Aides et subventions")
+    st.write("Retrouvez les informations documentées sur les programmes d’accompagnement agricole.")
+    st.button("Demander des informations", on_click=poser, args=("Quelles aides et quels programmes d’accompagnement agricole sont documentés ?",), use_container_width=True)
+    st.divider()
+    st.markdown("#### Demander à être rappelé par un conseiller")
+    st.info("La demande est enregistrée localement. Aucun appel ou SMS automatique n’est envoyé.")
+    with st.form("form_conseiller"):
+        nom = st.text_input("Nom et prénom")
+        tel = st.text_input("Téléphone")
+        motif = st.text_area("Votre besoin agricole")
+        ok = st.form_submit_button("Enregistrer ma demande", use_container_width=True)
+    if ok:
+        if not nom.strip() or not tel.strip() or not motif.strip():
+            st.warning("Veuillez renseigner tous les champs.")
+        else:
+            enregistrer_demande(nom, tel, motif)
+            st.success("Demande enregistrée localement. Elle devra être consultée par un responsable.")
 
-CLOUDFLARED_PROCESS = subprocess.Popen(
-    [
-        str(CLOUDFLARED_PATH),
-        "tunnel",
-        "--no-autoupdate",
-        "--protocol", "http2",
-        "--url", URL_STREAMLIT
-    ],
-    stdout=tunnel_log,
-    stderr=subprocess.STDOUT,
-    start_new_session=True
-)
-Path("/content/agrichat_cloudflared.pid").write_text(
-    str(CLOUDFLARED_PROCESS.pid), encoding="utf-8"
-)
+def page_diagnostic():
+    entete()
+    st.subheader("🔧 Diagnostic technique")
+    def ligne(nom, ok, detail=""):
+        (st.success if ok else st.error)(f"{'✅' if ok else '❌'} {nom} — {'opérationnel' if ok else 'indisponible'}")
+        if detail: st.caption(str(detail))
+    ligne("Serveur Ollama", S["OLLAMA_OK"], S["OLLAMA_ERREUR"])
+    ligne("Modèle Gemma", S["GEMMA_OK"], MODELE_CHAT)
+    ligne("Modèle BGE-M3", S["BGE_OK"], MODELE_EMBED)
+    ligne("Connexion Qdrant", S["QDRANT_OK"], S["QDRANT_ERREUR"])
+    ligne("Agent LangGraph", S["AGENT_OK"], S["AGENT_ERREUR"])
+    st.divider()
+    st.write("Collection :", COLLECTION)
+    st.write("Nombre de vecteurs :", S["POINTS"])
+    st.write("Modèle d'embedding :", MODELE_EMBED)
+    q = st.text_input("Question agricole de test", value="Quels conseils pour la culture de l’arachide ?")
+    if st.button("Tester Qdrant", use_container_width=True):
+        if not S["QDRANT_OK"]:
+            st.error("Qdrant n'est pas connecté.")
+        else:
+            try:
+                docs = S["VECTORSTORE"].similarity_search(q, k=K)
+                st.success(f"{len(docs)} document(s) retrouvé(s).")
+                for i, d in enumerate(docs, 1):
+                    with st.expander(f"Document {i}"):
+                        st.write(d.page_content[:2500]); st.json(d.metadata)
+            except Exception as e:
+                st.error("Échec de la recherche vectorielle."); st.code(repr(e))
+    if st.button("🔄 Réinitialiser les services"):
+        st.cache_resource.clear(); st.rerun()
 
-LIEN_AGRICHAT = None
-for _ in range(90):
-    if CLOUDFLARED_PROCESS.poll() is not None:
-        break
+def page_apropos():
+    entete()
+    st.subheader("ℹ️ À propos d’AgriChat Sénégal")
+    st.write("AgriChat Sénégal est un prototype d’assistant conversationnel destiné à faciliter l’accès des producteurs aux informations agricoles.")
+    st.markdown("- **Streamlit** : interface responsive\n- **Ollama / Gemma** : génération des réponses\n- **BGE-M3** : embeddings\n- **Qdrant** : base vectorielle documentaire\n- **LangChain et LangGraph** : orchestration de l’agent IA")
+    st.warning("Les informations agricoles générées doivent être vérifiées auprès des services techniques compétents. Les prix et la météo ne sont pas garantis en temps réel.")
 
-    try:
-        tunnel_log.flush()
-        tunnel_logs = TUNNEL_LOG_PATH.read_text(
-            encoding="utf-8", errors="ignore"
-        )
-    except Exception:
-        tunnel_logs = ""
+PAGES_FONCTIONS = {"Accueil": page_accueil, "Chat IA": page_assistant, "Conseils agricoles": page_conseils, "Météo agricole": page_meteo, "Prix des marchés": page_prix, "Aides & subventions": page_aides, "Diagnostic": page_diagnostic, "À propos": page_apropos}
+PAGES_FONCTIONS.get(st.session_state.page, page_accueil)()
 
-    match = re.search(
-        r"https://[a-z0-9-]+\.trycloudflare\.com",
-        tunnel_logs,
-        flags=re.IGNORECASE
-    )
-    if match:
-        LIEN_AGRICHAT = match.group(0)
-        break
-
-    time.sleep(2)
-
-print("\n" + "=" * 65)
-print("🌱 AGRICHAT SÉNÉGAL — DIAGNOSTIC DE DÉMARRAGE")
-print("=" * 65)
-print("Modèle conversationnel :", MODELE_CHAT)
-print("Modèle embeddings      :", MODELE_EMBED)
-print("Collection Qdrant      :", QDRANT_COLLECTION)
-print("Ollama                 :", OLLAMA_BASE_URL)
-print("Streamlit              :", "✅ OPÉRATIONNEL" if streamlit_ok else "❌ ARRÊTÉ")
-
-try:
-    requests.get(OLLAMA_BASE_URL + "/api/tags", timeout=8).raise_for_status()
-    print("Ollama API             : ✅ CONNECTÉE")
-except Exception as exc:
-    print("Ollama API             : ⚠️", str(exc))
-
-if LIEN_AGRICHAT:
-    print("\n✅ TUNNEL CLOUDFLARE CRÉÉ")
-    print("🔗 Ouvre cette nouvelle adresse (PC ou téléphone) :")
-    print(LIEN_AGRICHAT)
-    print("\n⚠️ Garde cette session Colab active.")
-    print("⚠️ Si le runtime Colab s'arrête, le lien Quick Tunnel ne fonctionnera plus.")
-else:
-    print("\n❌ Le tunnel n'a pas fourni d'adresse publique.")
-    print("----- Derniers logs Cloudflare -----")
-    try:
-        print(TUNNEL_LOG_PATH.read_text(
-            encoding="utf-8", errors="ignore"
-        )[-10000:])
-    except Exception:
-        pass
-    raise RuntimeError(
-        "Cloudflare n'a pas créé le tunnel. "
-        "Vérifie les logs ci-dessus et relance cette cellule."
-    )
-
-print("=" * 65)
+afficher_html("""<div class="footer">AgriChat Sénégal — Assistant numérique agricole<br>
+Les réponses générées doivent être vérifiées par le personnel compétent.</div>""")
