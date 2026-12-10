@@ -3241,7 +3241,6 @@ import base64
 import logging
 import hashlib
 import tempfile
-import json
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -3265,7 +3264,7 @@ SECRETS_ERROR = None
 SECRET_NAMES = [
     "QDRANT_URL", "QDRANT_API_KEY", "QDRANT_COLLECTION",
     "EMBED_API_KEY", "EMBED_BASE_URL", "EMBED_MODEL",
-    "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "RAG_TOP_K", "WHOSPER_MODEL_ID",
+    "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "RAG_TOP_K",
 ]
 for _n in SECRET_NAMES:
     try:
@@ -3347,58 +3346,7 @@ def transcrire_audio(fichier_audio) -> str:
                 log.warning("Impossible de supprimer le fichier audio temporaire : %s", chemin_temporaire)
 
 
-def lecteur_vocal_navigateur(texte: str, langue: str):
-    """Affiche un lecteur TTS natif du navigateur (sans API payante)."""
-    if not texte or not str(texte).strip():
-        return
-    code_langue = {"Français": "fr-FR", "Wolof": "wo-SN", "English": "en-US"}.get(langue, "fr-FR")
-    texte_json = json.dumps(str(texte), ensure_ascii=False)
-    langue_json = json.dumps(code_langue)
-    composant = f"""
-    <div style="font-family:Arial,sans-serif;padding:4px 0">
-      <button id="agriSpeak" style="background:#15803d;color:white;border:0;border-radius:10px;padding:9px 15px;font-weight:700;cursor:pointer">
-        🔊 Écouter la réponse
-      </button>
-      <button id="agriStop" style="background:#e5e7eb;color:#111827;border:0;border-radius:10px;padding:9px 12px;margin-left:6px;cursor:pointer">
-        ■ Arrêter
-      </button>
-      <span id="agriSpeakStatus" style="font-size:12px;color:#475569;margin-left:8px"></span>
-    </div>
-    <script>
-    (() => {{
-      const text = {texte_json};
-      const lang = {langue_json};
-      const status = document.getElementById('agriSpeakStatus');
-      document.getElementById('agriStop').addEventListener('click', () => {{
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-        status.textContent = 'Lecture arrêtée.';
-      }});
-      document.getElementById('agriSpeak').addEventListener('click', () => {{
-        if (!('speechSynthesis' in window)) {{
-          status.textContent = 'Synthèse vocale non prise en charge par ce navigateur.';
-          return;
-        }}
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = lang;
-        utterance.rate = 0.95;
-        const prefix = lang.toLowerCase().split('-')[0];
-        const voices = window.speechSynthesis.getVoices();
-        const selected = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
-        if (selected) utterance.voice = selected;
-        else if (prefix === 'wo') {{
-          status.textContent = 'Aucune voix wolof installée sur cet appareil. La transcription wolof reste disponible.';
-          return;
-        }}
-        utterance.onstart = () => status.textContent = 'Lecture en cours…';
-        utterance.onend = () => status.textContent = 'Lecture terminée.';
-        utterance.onerror = e => status.textContent = 'Erreur : ' + e.error;
-        window.speechSynthesis.speak(utterance);
-      }});
-    }})();
-    </script>
-    """
-    st.components.v1.html(composant, height=58, scrolling=False)
+# La lecture TTS par iframe HTML/JavaScript a été retirée pour éviter les conflits DOM.
 
 APP_DIR = Path(__file__).resolve().parent
 ASSETS = APP_DIR / "assets"
@@ -3831,7 +3779,7 @@ def run_connection_tests():
 defaults = {"language": "Français", "messages": [], "thread_id": str(uuid.uuid4()),
             "active_page": "Discussion (Chatbot)", "pending_prompt": None,
             "processed_user_count": 0, "feedback": {},
-            "voice_last_hash": None, "voice_output_enabled": False}
+            "voice_last_hash": None}
 for k, v in defaults.items():
     st.session_state.setdefault(k, v)
 
@@ -4087,8 +4035,6 @@ with main:
                           </div></div></div>
                         """, unsafe_allow_html=True)
 
-                        if st.session_state.voice_output_enabled:
-                            lecteur_vocal_navigateur(m["content"], st.session_state.language)
 
                         if idx == len(msgs) - 1:
                             with st.container(key="actions"):
@@ -4117,23 +4063,19 @@ with main:
 
             # Commandes vocales hors du formulaire : st.audio_input ne doit pas être
             # placé dans st.form. Le hash empêche de retranscrire deux fois le même audio.
-            vcol1, vcol2 = st.columns([2.2, 1.0], vertical_alignment="center")
-            with vcol1:
-                st.checkbox(
-                    "🔊 Lire les réponses de Ndiaga à voix haute",
-                    key="voice_output_enabled",
-                    help="Utilise les voix déjà installées dans votre navigateur. La disponibilité d'une voix wolof dépend de l'appareil."
+            # Reconnaissance vocale Whosper : aucun composant HTML/JS personnalisé.
+            if WhosperTranscriber is not None:
+                fichier_vocal = st.audio_input(
+                    "🎙️ Parler à Ndiaga",
+                    key="voice_input",
+                    help="Enregistrez votre question en wolof, français ou anglais puis validez."
                 )
-            with vcol2:
-                if WhosperTranscriber is not None:
-                    fichier_vocal = st.audio_input(
-                        "🎙️ Parler à Ndiaga",
-                        key="voice_input",
-                        help="Enregistrez votre question en wolof, français ou anglais puis validez."
-                    )
-                else:
-                    fichier_vocal = None
-                    st.caption("🎙️ Installez le paquet whosper pour activer la transcription locale.")
+            else:
+                fichier_vocal = None
+                st.caption(
+                    "🎙️ Reconnaissance vocale indisponible : vérifiez l'installation de whosper "
+                    "dans requirements.txt et les journaux Streamlit Cloud."
+                )
 
             if fichier_vocal is not None and WhosperTranscriber is not None:
                 empreinte = hashlib.sha256(fichier_vocal.getvalue()).hexdigest()
@@ -4257,7 +4199,7 @@ with st.expander("🔧 Diagnostic des connexions"):
     for _n in SECRET_NAMES:
         st.write(f"- {_n} :", "✅ présent" if os.getenv(_n) else "❌ absent")
     st.write("Reconnaissance vocale locale :", "✅ Whosper disponible" if WhosperTranscriber is not None else "❌ paquet absent")
-    st.write("Modèle vocal :", WHOSPER_MODEL_ID)
+    st.write("Modèle vocal configuré :", WHOSPER_MODEL_ID)
     if WHOSPER_IMPORT_ERROR:
         st.caption(f"Bibliothèque Whosper : {WHOSPER_IMPORT_ERROR}")
     if SECRETS_ERROR:
