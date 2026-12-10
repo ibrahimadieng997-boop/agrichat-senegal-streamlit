@@ -3249,13 +3249,9 @@ import requests
 import streamlit as st
 from langchain_core.embeddings import Embeddings
 
-# Dépendance vocale facultative : l'application texte reste disponible si Whosper manque.
-try:
-    from whosper import WhosperTranscriber
-    WHOSPER_IMPORT_ERROR = None
-except Exception as _whosper_exc:
-    WhosperTranscriber = None
-    WHOSPER_IMPORT_ERROR = f"{type(_whosper_exc).__name__}: {_whosper_exc}"
+# Whosper est importé à la demande depuis transcrit.py.
+# Ainsi, une dépendance vocale manquante ne bloque jamais le chatbot texte.
+WHOSPER_IMPORT_ERROR = None
 
 log = logging.getLogger("agrichat")
 
@@ -3298,21 +3294,38 @@ LLM_MAX_TOKENS = 700
 HISTORY_MESSAGES = 6    # derniers messages envoyés au modèle
 
 # =========================== VOIX (WHOSPER LOCAL) ===========================
-# Reconnaissance vocale locale : aucun appel à l'API Groq ou OpenAI pour le STT.
-WHOSPER_MODEL_ID = os.getenv("WHOSPER_MODEL_ID", "CAYTU/whosper-large-v2").strip()
+# Le modèle est chargé uniquement lorsqu'un utilisateur envoie un enregistrement.
+# transcrit.py doit charger le modèle de base Whisper et l'adaptateur PEFT Whosper.
+WHOSPER_MODEL_ID = os.getenv(
+    "WHOSPER_MODEL_ID",
+    "CAYTU/whosper-large-v2"
+).strip()
+
 
 @st.cache_resource(show_spinner=False)
 def get_whosper_transcriber():
-    """Charge Whosper une seule fois, au premier enregistrement vocal."""
-    if WhosperTranscriber is None:
+    """Importe et charge le transcripteur une seule fois, à la première utilisation."""
+    try:
+        from transcrit import WhosperTranscriber
+    except Exception as exc:
         raise RuntimeError(
-            "Le paquet 'whosper' n'est pas installé. Exécutez : python -m pip install whosper"
-        )
-    return WhosperTranscriber(model_id=WHOSPER_MODEL_ID)
+            "Impossible d'importer le module transcrit.py ou ses dépendances. "
+            f"Détail : {type(exc).__name__}: {exc}"
+        ) from exc
+
+    try:
+        return WhosperTranscriber(model_id=WHOSPER_MODEL_ID)
+    except Exception as exc:
+        raise RuntimeError(
+            "Le modèle Whosper n'a pas pu être chargé. "
+            "Vérifiez transcrit.py, les versions de transformers/peft "
+            "et la mémoire disponible sur Streamlit Cloud. "
+            f"Détail : {type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def transcrire_audio(fichier_audio) -> str:
-    """Transcrit les octets audio de Streamlit via Whosper, en local."""
+    """Transcrit les octets WAV produits par st.audio_input avec Whosper."""
     if fichier_audio is None:
         return ""
 
@@ -3320,14 +3333,14 @@ def transcrire_audio(fichier_audio) -> str:
     if not contenu:
         return ""
 
-    transcriber = get_whosper_transcriber()
     chemin_temporaire = None
     try:
-        # Whosper attend un chemin de fichier. st.audio_input fournit un WAV.
+        # st.audio_input renvoie normalement un enregistrement WAV.
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_audio:
             temp_audio.write(contenu)
             chemin_temporaire = temp_audio.name
 
+        transcriber = get_whosper_transcriber()
         resultat = transcriber.transcribe_audio(chemin_temporaire)
 
         if isinstance(resultat, str):
@@ -3338,12 +3351,16 @@ def transcrire_audio(fichier_audio) -> str:
             texte = str(getattr(resultat, "text", resultat)).strip()
 
         return texte
+
     finally:
         if chemin_temporaire and os.path.exists(chemin_temporaire):
             try:
                 os.remove(chemin_temporaire)
             except OSError:
-                log.warning("Impossible de supprimer le fichier audio temporaire : %s", chemin_temporaire)
+                log.warning(
+                    "Impossible de supprimer le fichier audio temporaire : %s",
+                    chemin_temporaire
+                )
 
 
 # La lecture TTS par iframe HTML/JavaScript a été retirée pour éviter les conflits DOM.
@@ -4061,38 +4078,49 @@ with main:
                       <div class="bot-main"><div class="typing-bubble"><i></i><i></i><i></i></div></div></div>
                     """, unsafe_allow_html=True)
 
-            # Commandes vocales hors du formulaire : st.audio_input ne doit pas être
-            # placé dans st.form. Le hash empêche de retranscrire deux fois le même audio.
-            # Reconnaissance vocale Whosper : aucun composant HTML/JS personnalisé.
-            if WhosperTranscriber is not None:
-                fichier_vocal = st.audio_input(
-                    "🎙️ Parler à Ndiaga",
-                    key="voice_input",
-                    help="Enregistrez votre question en wolof, français ou anglais puis validez."
-                )
-            else:
-                fichier_vocal = None
-                st.caption(
-                    "🎙️ Reconnaissance vocale indisponible : vérifiez l'installation de whosper "
-                    "dans requirements.txt et les journaux Streamlit Cloud."
-                )
+            # Commande vocale hors du formulaire (st.audio_input ne fonctionne pas dans st.form).
+            # L'import et le chargement de Whosper sont différés jusqu'au premier enregistrement.
+            fichier_vocal = st.audio_input(
+                "🎙️ Parler à Ndiaga",
+                key="voice_input",
+                help="Enregistrez votre question en wolof, français ou anglais."
+            )
 
-            if fichier_vocal is not None and WhosperTranscriber is not None:
+            if fichier_vocal is not None:
                 empreinte = hashlib.sha256(fichier_vocal.getvalue()).hexdigest()
+
                 if empreinte != st.session_state.voice_last_hash:
-                    # Marquer avant l'appel réseau pour éviter les doubles appels en cas de rerun.
+                    # Empêche le double traitement pendant les reruns Streamlit.
                     st.session_state.voice_last_hash = empreinte
+
                     try:
-                        with st.spinner("🎧 Ndiaga écoute et transcrit votre question..."):
+                        with st.spinner(
+                            "🎧 Ndiaga charge Whosper et transcrit votre question. "
+                            "Le premier chargement peut prendre plusieurs minutes..."
+                        ):
                             texte_vocal = transcrire_audio(fichier_vocal)
+
                         if texte_vocal:
                             st.session_state.pending_prompt = texte_vocal
                             st.success(f"Question reconnue : {texte_vocal}")
                             st.rerun()
                         else:
-                            st.warning("Aucune parole détectée. Réessayez dans un environnement calme.")
+                            st.session_state.voice_last_hash = None
+                            st.warning(
+                                "Aucune parole détectée. Réessayez dans un environnement calme."
+                            )
+
                     except Exception as exc:
-                        st.error(f"Erreur de transcription : {type(exc).__name__}: {exc}")
+                        # Autorise une nouvelle tentative avec le même enregistrement après correction.
+                        st.session_state.voice_last_hash = None
+                        st.error(
+                            f"Erreur de transcription : {type(exc).__name__}: {exc}"
+                        )
+                        st.info(
+                            "Le chatbot texte et le moteur RAG restent disponibles. "
+                            "La voix dépend de l'installation de transcrit.py, "
+                            "de PyTorch/Transformers/PEFT et de la mémoire du serveur."
+                        )
 
             with st.form("chat_composer", clear_on_submit=True, border=False):
                 c1, c2, c3 = st.columns([0.5, 9, 1.2], vertical_alignment="center")
@@ -4198,10 +4226,9 @@ with st.expander("🔧 Diagnostic des connexions"):
         st.write(f"{label} :", "✅" if services[key] else "❌")
     for _n in SECRET_NAMES:
         st.write(f"- {_n} :", "✅ présent" if os.getenv(_n) else "❌ absent")
-    st.write("Reconnaissance vocale locale :", "✅ Whosper disponible" if WhosperTranscriber is not None else "❌ paquet absent")
+    st.write("Reconnaissance vocale locale :", "⏳ chargement à la première utilisation")
+    st.write("Module vocal :", "✅ transcrit.py présent" if (APP_DIR / "transcrit.py").exists() else "❌ transcrit.py absent")
     st.write("Modèle vocal configuré :", WHOSPER_MODEL_ID)
-    if WHOSPER_IMPORT_ERROR:
-        st.caption(f"Bibliothèque Whosper : {WHOSPER_IMPORT_ERROR}")
     if SECRETS_ERROR:
         st.error(f"Lecture des Secrets impossible : {SECRETS_ERROR}")
     st.write("Modèle :", MODEL_CHAT, "| Collection :", COLLECTION, "| Vecteurs :", services["points"],
