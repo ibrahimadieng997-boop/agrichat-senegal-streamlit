@@ -3807,7 +3807,7 @@ def run_connection_tests():
 defaults = {"language": "Français", "messages": [], "thread_id": str(uuid.uuid4()),
             "active_page": "Discussion (Chatbot)", "pending_prompt": None,
             "processed_user_count": 0, "feedback": {},
-            "voice_last_hash": None}
+            "voice_last_hash": None, "reset_voice_input": False}
 for k, v in defaults.items():
     st.session_state.setdefault(k, v)
 
@@ -4089,6 +4089,14 @@ with main:
                       <div class="bot-main"><div class="typing-bubble"><i></i><i></i><i></i></div></div></div>
                     """, unsafe_allow_html=True)
 
+            # Après une transcription réussie, vider le widget AVANT de le recréer.
+            # Cela évite que Streamlit conserve l'ancien audio et affiche le message
+            # « déjà envoyé » lorsque l'utilisateur revient sur la zone vocale.
+            if st.session_state.get("reset_voice_input", False):
+                st.session_state["voice_input"] = None
+                st.session_state["voice_last_hash"] = None
+                st.session_state["reset_voice_input"] = False
+
             # Commande vocale hors du formulaire : enregistrement, puis action explicite.
             # Aucun chargement de Whosper ne démarre tant que l'utilisateur ne clique pas.
             fichier_vocal = st.audio_input(
@@ -4123,6 +4131,8 @@ with main:
                             texte_vocal = texte_vocal.strip()
                             st.session_state.voice_last_hash = empreinte
                             st.session_state.pending_prompt = texte_vocal
+                            # Le prochain rerun effacera le widget audio avant sa recréation.
+                            st.session_state.reset_voice_input = True
                             st.success("Transcription réussie. Ndiaga prépare maintenant sa réponse.")
                             st.markdown(f"**Question reconnue :** {html.escape(texte_vocal)}")
                             st.rerun()
