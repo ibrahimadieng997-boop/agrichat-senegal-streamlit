@@ -1,12 +1,21 @@
-streamlit>=1.50
-requests
-fpdf2==2.9.0
-langchain-core==1.8.5
-langchain-openai==1.8.5
-langchain-qdrant==1.2.0
-qdrant-client==1.15.1
-streamlit>=1.40.0
-groq>=0.13.0
+#streamlit>=1.50
+#requests
+#fpdf2==2.9.0
+#langchain-core==1.8.5
+#langchain-openai==1.8.5
+#langchain-qdrant==1.2.0
+#qdrant-client==1.15.1
+#streamlit>=1.40.0
+#groq>=0.13.0
+# Dépendances AgriChat Sénégal AI avec entrée et sortie vocales
+streamlit>=1.50.0
+requests>=2.31.0
+groq>=0.11.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+langchain-qdrant>=0.2.0
+qdrant-client>=1.12.0
+fpdf2>=2.7.9
 
 
 
