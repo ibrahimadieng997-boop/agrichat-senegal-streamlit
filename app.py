@@ -3240,6 +3240,7 @@ import time
 import base64
 import logging
 import hashlib
+import tempfile
 import json
 from pathlib import Path
 from datetime import datetime
@@ -3247,15 +3248,15 @@ from zoneinfo import ZoneInfo
 
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
 from langchain_core.embeddings import Embeddings
 
-# La dépendance Groq est facultative au démarrage : le reste de l'application
-# reste utilisable même si la clé vocale n'est pas encore configurée.
+# Dépendance vocale facultative : l'application texte reste disponible si Whosper manque.
 try:
-    from groq import Groq
-except ImportError:
-    Groq = None
+    from whosper import WhosperTranscriber
+    WHOSPER_IMPORT_ERROR = None
+except Exception as _whosper_exc:
+    WhosperTranscriber = None
+    WHOSPER_IMPORT_ERROR = f"{type(_whosper_exc).__name__}: {_whosper_exc}"
 
 log = logging.getLogger("agrichat")
 
@@ -3264,8 +3265,7 @@ SECRETS_ERROR = None
 SECRET_NAMES = [
     "QDRANT_URL", "QDRANT_API_KEY", "QDRANT_COLLECTION",
     "EMBED_API_KEY", "EMBED_BASE_URL", "EMBED_MODEL",
-    "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "RAG_TOP_K", "GROQ_API_KEY",
-    "OPENAI_API_KEY", "STT_PROVIDER", "OPENAI_STT_MODEL",
+    "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "RAG_TOP_K", "WHOSPER_MODEL_ID",
 ]
 for _n in SECRET_NAMES:
     try:
@@ -3295,208 +3295,110 @@ except ValueError:
 EMBED_TIMEOUT = 20      # secondes
 LLM_TIMEOUT = 30        # secondes
 LLM_MAX_TOKENS = 700
+
 HISTORY_MESSAGES = 6    # derniers messages envoyés au modèle
 
-# =========================== CONFIGURATION VOCALE ===========================
-# Par défaut, la transcription utilise l'API audio OpenAI : elle est indépendante
-# des permissions Whisper de l'organisation Groq.
-STT_PROVIDER = os.getenv("STT_PROVIDER", "openai").strip().lower()
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_STT_MODEL = os.getenv("OPENAI_STT_MODEL", "gpt-transcribe").strip()
-STT_MAX_BYTES = 25 * 1024 * 1024  # limite API : 25 Mo
+# =========================== VOIX (WHOSPER LOCAL) ===========================
+# Reconnaissance vocale locale : aucun appel à l'API Groq ou OpenAI pour le STT.
+WHOSPER_MODEL_ID = os.getenv("WHOSPER_MODEL_ID", "CAYTU/whosper-large-v2").strip()
 
-# Groq reste disponible uniquement si STT_PROVIDER=groq et si un modèle est autorisé.
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-if not GROQ_API_KEY and "api.groq.com" in LLM_BASE_URL.lower():
-    GROQ_API_KEY = LLM_API_KEY
-STT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3").strip()
-STT_FALLBACK_MODELS = [m.strip() for m in os.getenv(
-    "GROQ_STT_FALLBACK_MODELS", ""
-).split(",") if m.strip()]
-STT_MODELS = list(dict.fromkeys([STT_MODEL, *STT_FALLBACK_MODELS]))
-
-groq_client = None
-if Groq is not None and GROQ_API_KEY:
-    try:
-        groq_client = Groq(api_key=GROQ_API_KEY, timeout=60, max_retries=2)
-    except Exception as exc:
-        log.warning("Initialisation Groq impossible : %s: %s", type(exc).__name__, exc)
-
-
-def _audio_metadata(audio_file):
-    audio_bytes = audio_file.getvalue()
-    if not audio_bytes:
-        return b"", "audio/wav", "wav"
-    if len(audio_bytes) > STT_MAX_BYTES:
-        raise ValueError("L'enregistrement dépasse 25 Mo. Faites un enregistrement plus court.")
-    mime_type = (getattr(audio_file, "type", None) or "audio/wav").lower()
-    mime_to_ext = {
-        "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm",
-        "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp3": "mp3",
-        "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/flac": "flac",
-    }
-    extension = mime_to_ext.get(mime_type, "wav")
-    return audio_bytes, mime_type, extension
-
-
-def transcribe_audio(audio_file) -> str:
-    """Transcrit l'audio Streamlit via OpenAI gpt-transcribe (défaut).
-
-    Le fournisseur OpenAI est distinct de Groq : les permissions de modèles
-    Whisper de Groq ne s'appliquent donc pas. Pour utiliser Groq volontairement,
-    définir STT_PROVIDER=groq et disposer d'un modèle autorisé.
-    """
-    if audio_file is None:
-        return ""
-    audio_bytes, mime_type, extension = _audio_metadata(audio_file)
-    if not audio_bytes:
-        return ""
-
-    prompt = (
-        "Contexte agricole au Sénégal. Termes possibles : arachide, mil, maïs, riz, "
-        "niébé, horticulture, irrigation, semences, engrais, ravageurs, pluviométrie, "
-        "élevage. Transcrire fidèlement les paroles dans la langue effectivement parlée, "
-        "sans les traduire."
-    )
-
-    if STT_PROVIDER == "openai":
-        if not OPENAI_API_KEY:
-            raise RuntimeError(
-                "La transcription vocale utilise OpenAI mais OPENAI_API_KEY est absente. "
-                "Ajoutez cette clé dans .streamlit/secrets.toml ou dans les variables d'environnement."
-            )
-        response = requests.post(
-            "https://api.openai.com/v1/audio/transcriptions",
-            headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
-            files={"file": (f"agrichat_question.{extension}", audio_bytes, mime_type)},
-            data={
-                "model": OPENAI_STT_MODEL,
-                "response_format": "json",
-                "prompt": prompt,
-            },
-            timeout=(20, 120),
-        )
-        if not response.ok:
-            try:
-                detail = response.json().get("error", {}).get("message", response.text)
-            except Exception:
-                detail = response.text
-            raise RuntimeError(f"Erreur API de transcription OpenAI ({response.status_code}) : {detail}")
-        payload = response.json()
-        return (payload.get("text") or "").strip()
-
-    if STT_PROVIDER == "groq":
-        if groq_client is None:
-            raise RuntimeError("STT_PROVIDER=groq mais GROQ_API_KEY ou le module groq est absent.")
-        permission_errors = []
-        for model_name in STT_MODELS:
-            try:
-                result = groq_client.audio.transcriptions.create(
-                    file=(f"agrichat_question.{extension}", audio_bytes, mime_type),
-                    model=model_name,
-                    response_format="json",
-                    temperature=0.0,
-                    prompt=prompt,
-                )
-                return (getattr(result, "text", "") or "").strip()
-            except Exception as exc:
-                message = str(exc).lower()
-                if (getattr(exc, "status_code", None) == 403
-                        or "model_permission_blocked_org" in message
-                        or "blocked at the organization level" in message):
-                    permission_errors.append(model_name)
-                    continue
-                raise
+@st.cache_resource(show_spinner=False)
+def get_whosper_transcriber():
+    """Charge Whosper une seule fois, au premier enregistrement vocal."""
+    if WhosperTranscriber is None:
         raise RuntimeError(
-            "Groq bloque tous les modèles STT configurés pour cette organisation : "
-            + ", ".join(permission_errors)
-            + ". Passez à STT_PROVIDER=openai avec OPENAI_API_KEY, ou demandez à l'administrateur Groq d'autoriser un modèle."
+            "Le paquet 'whosper' n'est pas installé. Exécutez : python -m pip install whosper"
         )
+    return WhosperTranscriber(model_id=WHOSPER_MODEL_ID)
 
-    raise ValueError("STT_PROVIDER invalide. Valeurs possibles : openai ou groq.")
+
+def transcrire_audio(fichier_audio) -> str:
+    """Transcrit les octets audio de Streamlit via Whosper, en local."""
+    if fichier_audio is None:
+        return ""
+
+    contenu = fichier_audio.getvalue()
+    if not contenu:
+        return ""
+
+    transcriber = get_whosper_transcriber()
+    chemin_temporaire = None
+    try:
+        # Whosper attend un chemin de fichier. st.audio_input fournit un WAV.
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_audio:
+            temp_audio.write(contenu)
+            chemin_temporaire = temp_audio.name
+
+        resultat = transcriber.transcribe_audio(chemin_temporaire)
+
+        if isinstance(resultat, str):
+            texte = resultat.strip()
+        elif isinstance(resultat, dict):
+            texte = str(resultat.get("text", "")).strip()
+        else:
+            texte = str(getattr(resultat, "text", resultat)).strip()
+
+        return texte
+    finally:
+        if chemin_temporaire and os.path.exists(chemin_temporaire):
+            try:
+                os.remove(chemin_temporaire)
+            except OSError:
+                log.warning("Impossible de supprimer le fichier audio temporaire : %s", chemin_temporaire)
 
 
-def render_speech_player(answer: str, language: str) -> None:
-    """Ajoute un lecteur vocal navigateur, sans moteur TTS externe."""
-    if not answer or not answer.strip():
+def lecteur_vocal_navigateur(texte: str, langue: str):
+    """Affiche un lecteur TTS natif du navigateur (sans API payante)."""
+    if not texte or not str(texte).strip():
         return
-
-    language_codes = {
-        "Français": "fr-FR",
-        "Wolof": "wo-SN",
-        "English": "en-US",
-    }
-    voice_code = language_codes.get(language, "fr-FR")
-    text_json = json.dumps(answer, ensure_ascii=False).replace("</", "<\\/")
-    lang_json = json.dumps(voice_code)
-
-    player_html = """
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-                font-family:Arial,sans-serif;padding:6px 0">
-      <button id="agriSpeak" style="background:#087b37;color:#fff;border:0;
-        border-radius:22px;padding:11px 18px;font-weight:700;cursor:pointer">
+    code_langue = {"Français": "fr-FR", "Wolof": "wo-SN", "English": "en-US"}.get(langue, "fr-FR")
+    texte_json = json.dumps(str(texte), ensure_ascii=False)
+    langue_json = json.dumps(code_langue)
+    composant = f"""
+    <div style="font-family:Arial,sans-serif;padding:4px 0">
+      <button id="agriSpeak" style="background:#15803d;color:white;border:0;border-radius:10px;padding:9px 15px;font-weight:700;cursor:pointer">
         🔊 Écouter la réponse
       </button>
-      <button id="agriStop" style="background:#eef2f1;color:#17452b;border:1px solid #cfe0d4;
-        border-radius:22px;padding:10px 15px;font-weight:600;cursor:pointer">
-        ⏹ Arrêter
+      <button id="agriStop" style="background:#e5e7eb;color:#111827;border:0;border-radius:10px;padding:9px 12px;margin-left:6px;cursor:pointer">
+        ■ Arrêter
       </button>
-      <span id="agriVoiceStatus" style="font-size:12px;color:#52665a"></span>
+      <span id="agriSpeakStatus" style="font-size:12px;color:#475569;margin-left:8px"></span>
     </div>
     <script>
-    (() => {
-      const text = __TEXT__;
-      const lang = __LANG__;
-      const speak = document.getElementById("agriSpeak");
-      const stop = document.getElementById("agriStop");
-      const status = document.getElementById("agriVoiceStatus");
-      if (!speak || !stop || !status) return;
-
-      speak.addEventListener("click", () => {
-        if (!("speechSynthesis" in window) ||
-            typeof SpeechSynthesisUtterance === "undefined") {
-          status.textContent = "La synthèse vocale n'est pas prise en charge par ce navigateur.";
+    (() => {{
+      const text = {texte_json};
+      const lang = {langue_json};
+      const status = document.getElementById('agriSpeakStatus');
+      document.getElementById('agriStop').addEventListener('click', () => {{
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        status.textContent = 'Lecture arrêtée.';
+      }});
+      document.getElementById('agriSpeak').addEventListener('click', () => {{
+        if (!('speechSynthesis' in window)) {{
+          status.textContent = 'Synthèse vocale non prise en charge par ce navigateur.';
           return;
-        }
+        }}
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = lang;
         utterance.rate = 0.95;
-        utterance.pitch = 1.0;
-
-        const prefix = lang.toLowerCase().split("-")[0];
+        const prefix = lang.toLowerCase().split('-')[0];
         const voices = window.speechSynthesis.getVoices();
-        const matchingVoice = voices.find(v =>
-          (v.lang || "").toLowerCase().startsWith(prefix)
-        );
-        if (matchingVoice) {
-          utterance.voice = matchingVoice;
-          status.textContent = "Voix : " + matchingVoice.name;
-        } else if (prefix === "wo") {
-          status.textContent = "Voix wolof non installée : résultat non garanti.";
-        } else {
-          status.textContent = "Voix demandée non trouvée ; voix par défaut du navigateur.";
-        }
-
-        utterance.onstart = () => { status.textContent = "Lecture en cours…"; };
-        utterance.onend = () => { status.textContent = "Lecture terminée."; };
-        utterance.onerror = (event) => {
-          status.textContent = "Erreur de lecture : " + (event.error || "inconnue");
-        };
+        const selected = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
+        if (selected) utterance.voice = selected;
+        else if (prefix === 'wo') {{
+          status.textContent = 'Aucune voix wolof installée sur cet appareil. La transcription wolof reste disponible.';
+          return;
+        }}
+        utterance.onstart = () => status.textContent = 'Lecture en cours…';
+        utterance.onend = () => status.textContent = 'Lecture terminée.';
+        utterance.onerror = e => status.textContent = 'Erreur : ' + e.error;
         window.speechSynthesis.speak(utterance);
-      });
-
-      stop.addEventListener("click", () => {
-        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-        status.textContent = "Lecture arrêtée.";
-      });
-    })();
+      }});
+    }})();
     </script>
     """
-    player_html = player_html.replace("__TEXT__", text_json).replace("__LANG__", lang_json)
-    components.html(player_html, height=68, scrolling=False)
-
-
+    st.components.v1.html(composant, height=58, scrolling=False)
 
 APP_DIR = Path(__file__).resolve().parent
 ASSETS = APP_DIR / "assets"
@@ -3796,81 +3698,6 @@ header[data-testid="stHeader"]{background:transparent;height:0}
 """
 st.markdown(STYLE, unsafe_allow_html=True)
 
-
-VOICE_UI_STYLE = """
-<style>
-/* Zone de composition plus proche d'une application de messagerie */
-.st-key-chat_shell [data-testid="stForm"] {
-  background: #f7fbf8 !important;
-  border: 1px solid #dcebe0 !important;
-  border-radius: 22px !important;
-  padding: 10px 12px !important;
-  margin-top: 12px !important;
-}
-.st-key-chat_shell [data-testid="stForm"] input {
-  background: #fff !important;
-  border: 1px solid #dce9df !important;
-  border-radius: 18px !important;
-  min-height: 52px !important;
-}
-.st-key-chat_shell [data-testid="stFormSubmitButton"] button {
-  min-width: 54px !important;
-  min-height: 52px !important;
-  border-radius: 17px !important;
-  font-size: 22px !important;
-}
-/* Carte microphone */
-.st-key-voice_panel {
-  margin-top: 14px !important;
-  padding: 16px 18px !important;
-  border: 1px solid #cfe6d5 !important;
-  border-radius: 20px !important;
-  background: linear-gradient(135deg,#f4fff6 0%,#e8f6ec 100%) !important;
-  box-shadow: 0 8px 22px rgba(13,83,39,.08) !important;
-}
-.st-key-voice_panel [data-testid="stAudioInput"] {
-  background: #fff !important;
-  border: 1px solid #cfe3d4 !important;
-  border-radius: 16px !important;
-  padding: 12px 14px !important;
-}
-.st-key-voice_panel [data-testid="stAudioInput"] button {
-  border-radius: 999px !important;
-}
-.st-key-voice_panel [data-testid="stAudioInput"] label {
-  color: #174a2a !important;
-  font-weight: 700 !important;
-}
-.st-key-voice_reply_panel {
-  margin: 12px 0 !important;
-  padding: 14px 16px !important;
-  border: 1px solid #d8e9dc !important;
-  border-radius: 18px !important;
-  background: #fbfefb !important;
-}
-.st-key-voice_reply_panel [data-testid="stSelectbox"] > label {
-  color: #285638 !important;
-  font-weight: 650 !important;
-}
-.voice-section-title {
-  color: #0b5128; font-weight: 800; font-size: 16px;
-  display:flex; align-items:center; gap:9px; margin-bottom:3px;
-}
-.voice-section-subtitle { color:#5b7462; font-size:12px; margin-bottom:10px; }
-.voice-pill {
-  display:inline-flex; align-items:center; gap:6px; padding:5px 10px;
-  border-radius:999px; background:#d9f4df; color:#12632e;
-  font-size:11px; font-weight:800; letter-spacing:.2px;
-}
-@media(max-width:700px) {
-  .st-key-voice_panel,.st-key-voice_reply_panel {padding:12px !important}
-  .st-key-chat_shell [data-testid="stForm"] {padding:7px !important}
-}
-</style>
-"""
-st.markdown(VOICE_UI_STYLE, unsafe_allow_html=True)
-
-
 # Images utilisées dans les messages : déclarées UNE fois en CSS (au lieu de répéter le base64 à chaque message)
 _img_css = ""
 if ROBOT_URI:
@@ -4003,7 +3830,8 @@ def run_connection_tests():
 # =========================== SESSION ===========================
 defaults = {"language": "Français", "messages": [], "thread_id": str(uuid.uuid4()),
             "active_page": "Discussion (Chatbot)", "pending_prompt": None,
-            "processed_user_count": 0, "feedback": {}, "last_audio_hash": None}
+            "processed_user_count": 0, "feedback": {},
+            "voice_last_hash": None, "voice_output_enabled": False}
 for k, v in defaults.items():
     st.session_state.setdefault(k, v)
 
@@ -4259,6 +4087,9 @@ with main:
                           </div></div></div>
                         """, unsafe_allow_html=True)
 
+                        if st.session_state.voice_output_enabled:
+                            lecteur_vocal_navigateur(m["content"], st.session_state.language)
+
                         if idx == len(msgs) - 1:
                             with st.container(key="actions"):
                                 a1, a2, a3, a4, a5 = st.columns([1, 1.1, 2.2, 1.2, 1.6], gap="small")
@@ -4284,84 +4115,52 @@ with main:
                       <div class="bot-main"><div class="typing-bubble"><i></i><i></i><i></i></div></div></div>
                     """, unsafe_allow_html=True)
 
+            # Commandes vocales hors du formulaire : st.audio_input ne doit pas être
+            # placé dans st.form. Le hash empêche de retranscrire deux fois le même audio.
+            vcol1, vcol2 = st.columns([2.2, 1.0], vertical_alignment="center")
+            with vcol1:
+                st.checkbox(
+                    "🔊 Lire les réponses de Ndiaga à voix haute",
+                    key="voice_output_enabled",
+                    help="Utilise les voix déjà installées dans votre navigateur. La disponibilité d'une voix wolof dépend de l'appareil."
+                )
+            with vcol2:
+                if WhosperTranscriber is not None:
+                    fichier_vocal = st.audio_input(
+                        "🎙️ Parler à Ndiaga",
+                        key="voice_input",
+                        help="Enregistrez votre question en wolof, français ou anglais puis validez."
+                    )
+                else:
+                    fichier_vocal = None
+                    st.caption("🎙️ Installez le paquet whosper pour activer la transcription locale.")
+
+            if fichier_vocal is not None and WhosperTranscriber is not None:
+                empreinte = hashlib.sha256(fichier_vocal.getvalue()).hexdigest()
+                if empreinte != st.session_state.voice_last_hash:
+                    # Marquer avant l'appel réseau pour éviter les doubles appels en cas de rerun.
+                    st.session_state.voice_last_hash = empreinte
+                    try:
+                        with st.spinner("🎧 Ndiaga écoute et transcrit votre question..."):
+                            texte_vocal = transcrire_audio(fichier_vocal)
+                        if texte_vocal:
+                            st.session_state.pending_prompt = texte_vocal
+                            st.success(f"Question reconnue : {texte_vocal}")
+                            st.rerun()
+                        else:
+                            st.warning("Aucune parole détectée. Réessayez dans un environnement calme.")
+                    except Exception as exc:
+                        st.error(f"Erreur de transcription : {type(exc).__name__}: {exc}")
+
             with st.form("chat_composer", clear_on_submit=True, border=False):
-                c1, c2, c3, c4 = st.columns([0.5, 9, 0.5, 1.2], vertical_alignment="center")
+                c1, c2, c3 = st.columns([0.5, 9, 1.2], vertical_alignment="center")
                 with c1:
                     st.markdown('<div class="ico">📎</div>', unsafe_allow_html=True)
                 with c2:
                     typed = st.text_input("Votre message", placeholder=lang["placeholder"],
                                           label_visibility="collapsed", key="chat_message_input")
                 with c3:
-                    st.markdown('<div class="ico" title="Envoyer le message"> </div>', unsafe_allow_html=True)
-                with c4:
                     submitted = st.form_submit_button("➤", width="stretch")
-
-        # -------- SORTIE VOCALE : lecture de la dernière réponse --------
-        last_answer = next(
-            (m["content"] for m in reversed(st.session_state.messages)
-             if m.get("role") == "assistant"),
-            ""
-        )
-        if last_answer:
-            with st.container(key="voice_reply_panel", border=False):
-                st.markdown(
-                    '<div class="voice-section-title">🔊 Écouter la réponse de Ndiaga</div>'
-                    '<div class="voice-section-subtitle">La réponse peut être lue à voix haute dans la langue sélectionnée.</div>',
-                    unsafe_allow_html=True,
-                )
-                speech_language = st.selectbox(
-                    "Langue de lecture",
-                    ["Français", "Wolof", "English"],
-                    index=["Français", "Wolof", "English"].index(
-                        st.session_state.language
-                    ) if st.session_state.language in ["Français", "Wolof", "English"] else 0,
-                    key="speech_language",
-                )
-                if speech_language == "Wolof":
-                    st.caption(
-                        "La disponibilité et la prononciation d'une voix wolof dépendent "
-                        "des voix installées dans le navigateur ou le système."
-                    )
-                render_speech_player(last_answer, speech_language)
-
-        # -------- ENTRÉE VOCALE : carte microphone -> Whisper -> chatbot --------
-        with st.container(key="voice_panel", border=False):
-            st.markdown(
-                '<div class="voice-section-title">🎙️ Parler à AgriChat</div>'
-                '<div class="voice-section-subtitle">Appuyez sur le microphone, posez votre question, puis validez l’enregistrement. '
-                'Ndiaga transcrit votre voix et transmet automatiquement la question au chatbot.</div>'
-                '<span class="voice-pill">● RECONNAISSANCE VOCALE IA</span>',
-                unsafe_allow_html=True,
-            )
-            voice_ready = (bool(OPENAI_API_KEY) if STT_PROVIDER == "openai" else bool(groq_client))
-            if not voice_ready:
-                if STT_PROVIDER == "openai":
-                    st.warning("Ajoutez OPENAI_API_KEY dans les Secrets Streamlit pour activer la transcription vocale.")
-                else:
-                    st.warning("Ajoutez GROQ_API_KEY et vérifiez que l'organisation autorise un modèle de transcription.")
-            else:
-                audio_file = st.audio_input(
-                    "Démarrer / valider l’enregistrement vocal",
-                    key="agrichat_audio_input",
-                )
-                if audio_file is not None:
-                    audio_bytes = audio_file.getvalue()
-                    audio_hash = hashlib.sha256(audio_bytes).hexdigest() if audio_bytes else None
-                    if audio_hash and audio_hash != st.session_state.last_audio_hash:
-                        try:
-                            with st.spinner("🎧 AgriChat écoute et transcrit votre question..."):
-                                transcribed_text = transcribe_audio(audio_file)
-                            if transcribed_text:
-                                st.session_state.last_audio_hash = audio_hash
-                                st.markdown("**Votre question reconnue :**")
-                                st.info(transcribed_text)
-                                st.session_state.pending_prompt = transcribed_text
-                                st.rerun()
-                            else:
-                                st.warning("Aucune parole reconnue. Parlez clairement puis réessayez.")
-                        except Exception as exc:
-                            st.error("La transcription audio a échoué.")
-                            st.caption(f"{type(exc).__name__}: {exc}")
 
         prompt = None
         if st.session_state.pending_prompt:
@@ -4378,7 +4177,9 @@ with main:
         if n_user > st.session_state.processed_user_count:
             question = next(m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user")
             answer = ask_agent(question)
-            st.session_state.messages.append({"role": "assistant", "content": answer, "time": now_hm()})
+            message_assistant = {"role": "assistant", "content": answer, "time": now_hm()}
+
+            st.session_state.messages.append(message_assistant)
             st.session_state.processed_user_count = n_user
             st.rerun()
 
@@ -4387,7 +4188,7 @@ with main:
             st.session_state.feedback = {}
             st.session_state.thread_id = str(uuid.uuid4())
             st.session_state.processed_user_count = 0
-            st.session_state.last_audio_hash = None
+            st.session_state.voice_last_hash = None
             st.rerun()
 
     # ------------------------- MÉTÉO -------------------------
@@ -4455,13 +4256,10 @@ with st.expander("🔧 Diagnostic des connexions"):
         st.write(f"{label} :", "✅" if services[key] else "❌")
     for _n in SECRET_NAMES:
         st.write(f"- {_n} :", "✅ présent" if os.getenv(_n) else "❌ absent")
-    if STT_PROVIDER == "openai":
-        st.write("Reconnaissance vocale OpenAI :", "✅ prête" if OPENAI_API_KEY else "❌ OPENAI_API_KEY absente")
-        st.write("Modèle STT :", OPENAI_STT_MODEL)
-    else:
-        st.write("Reconnaissance vocale Groq :", "✅ prête" if groq_client else "❌ GROQ_API_KEY absente")
-        st.write("Modèle STT prioritaire :", STT_MODEL)
-        st.write("Modèles de secours :", ", ".join(STT_FALLBACK_MODELS) or "Aucun")
+    st.write("Reconnaissance vocale locale :", "✅ Whosper disponible" if WhosperTranscriber is not None else "❌ paquet absent")
+    st.write("Modèle vocal :", WHOSPER_MODEL_ID)
+    if WHOSPER_IMPORT_ERROR:
+        st.caption(f"Bibliothèque Whosper : {WHOSPER_IMPORT_ERROR}")
     if SECRETS_ERROR:
         st.error(f"Lecture des Secrets impossible : {SECRETS_ERROR}")
     st.write("Modèle :", MODEL_CHAT, "| Collection :", COLLECTION, "| Vecteurs :", services["points"],
@@ -4482,4 +4280,3 @@ with st.expander("🔧 Diagnostic des connexions"):
 st.markdown('<div class="disclaimer">AgriChat Sénégal AI • Prototype de démonstration • '
             'Les conseils techniques doivent être vérifiés auprès des services compétents.</div>',
             unsafe_allow_html=True)
-
