@@ -3807,7 +3807,7 @@ def run_connection_tests():
 defaults = {"language": "Français", "messages": [], "thread_id": str(uuid.uuid4()),
             "active_page": "Discussion (Chatbot)", "pending_prompt": None,
             "processed_user_count": 0, "feedback": {},
-            "voice_last_hash": None, "reset_voice_input": False}
+            "voice_last_hash": None, "voice_widget_version": 0}
 for k, v in defaults.items():
     st.session_state.setdefault(k, v)
 
@@ -4089,19 +4089,14 @@ with main:
                       <div class="bot-main"><div class="typing-bubble"><i></i><i></i><i></i></div></div></div>
                     """, unsafe_allow_html=True)
 
-            # Après une transcription réussie, vider le widget AVANT de le recréer.
-            # Cela évite que Streamlit conserve l'ancien audio et affiche le message
-            # « déjà envoyé » lorsque l'utilisateur revient sur la zone vocale.
-            if st.session_state.get("reset_voice_input", False):
-                st.session_state["voice_input"] = None
-                st.session_state["voice_last_hash"] = None
-                st.session_state["reset_voice_input"] = False
-
             # Commande vocale hors du formulaire : enregistrement, puis action explicite.
-            # Aucun chargement de Whosper ne démarre tant que l'utilisateur ne clique pas.
+            # Pour réinitialiser le widget, on change sa clé à chaque transcription réussie.
+            # IMPORTANT : ne jamais affecter st.session_state["voice_input"] directement :
+            # Streamlit interdit l'affectation de l'état d'un widget après son instanciation.
+            voice_widget_key = f"voice_input_{st.session_state.voice_widget_version}"
             fichier_vocal = st.audio_input(
                 "🎙️ Parler à Ndiaga",
-                key="voice_input",
+                key=voice_widget_key,
                 help="Enregistrez votre question en wolof, français ou anglais."
             )
 
@@ -4131,8 +4126,8 @@ with main:
                             texte_vocal = texte_vocal.strip()
                             st.session_state.voice_last_hash = empreinte
                             st.session_state.pending_prompt = texte_vocal
-                            # Le prochain rerun effacera le widget audio avant sa recréation.
-                            st.session_state.reset_voice_input = True
+                            # Une nouvelle clé crée un widget audio vide au prochain rerun.
+                            st.session_state.voice_widget_version += 1
                             st.success("Transcription réussie. Ndiaga prépare maintenant sa réponse.")
                             st.markdown(f"**Question reconnue :** {html.escape(texte_vocal)}")
                             st.rerun()
