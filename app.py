@@ -3241,6 +3241,7 @@ import base64
 import logging
 import hashlib
 import tempfile
+import shutil
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -3326,6 +3327,16 @@ def get_whosper_transcriber():
 
 def transcrire_audio(fichier_audio) -> str:
     """Transcrit les octets WAV produits par st.audio_input avec Whosper."""
+    # Transformers décode les chemins audio avec FFmpeg.
+    # Streamlit Community Cloud installe FFmpeg via packages.txt.
+    ffmpeg_path = shutil.which("ffmpeg")
+    if not ffmpeg_path:
+        raise RuntimeError(
+            "FFmpeg est introuvable sur le serveur. "
+            "Ajoutez un fichier packages.txt à la racine du dépôt "
+            "contenant exactement : ffmpeg, puis redéployez l'application."
+        )
+
     if fichier_audio is None:
         return ""
 
@@ -4228,6 +4239,8 @@ with st.expander("🔧 Diagnostic des connexions"):
         st.write(f"- {_n} :", "✅ présent" if os.getenv(_n) else "❌ absent")
     st.write("Reconnaissance vocale locale :", "⏳ chargement à la première utilisation")
     st.write("Module vocal :", "✅ transcrit.py présent" if (APP_DIR / "transcrit.py").exists() else "❌ transcrit.py absent")
+    _ffmpeg_path = shutil.which("ffmpeg")
+    st.write("FFmpeg :", f"✅ disponible ({_ffmpeg_path})" if _ffmpeg_path else "❌ absent — ajouter packages.txt avec ffmpeg")
     st.write("Modèle vocal configuré :", WHOSPER_MODEL_ID)
     if SECRETS_ERROR:
         st.error(f"Lecture des Secrets impossible : {SECRETS_ERROR}")
